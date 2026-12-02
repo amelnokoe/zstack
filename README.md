@@ -32,7 +32,7 @@ npm test
 npm run build:win
 ```
 
-The installer is created in `dist\\ZStack-Setup-1.7.0-x64.exe`. The build script generates `assets/zstack.ico` from the source SVG before Electron Builder packages the app.
+The installer is created in `dist\ZStack-Setup-1.7.0-x64.exe`. The build script generates `assets/zstack.ico` from the source SVG before Electron Builder packages the app.
 
 ## Build using GitHub Actions
 
