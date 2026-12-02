@@ -3,7 +3,7 @@ name: Build ZStack Windows Installer
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, zstack-branding-v1.7]
     paths:
       - 'src/**'
       - 'renderer/**'
@@ -11,6 +11,7 @@ on:
       - 'package.json'
       - '.github/workflows/windows-installer.yml'
       - 'tests/**'
+      - 'README.md'
 
 permissions:
   contents: read
