@@ -10,7 +10,7 @@ function createWindow() {
     width: 1360, height: 880, minWidth: 1050, minHeight: 700,
     backgroundColor: '#14141A',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
-    title: 'ZStack — Local Development Without XAMPP',
+    title: 'ZStack — Your Development Workspace',
   });
   win.loadFile(path.join(__dirname, '../renderer/index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
@@ -46,7 +46,7 @@ ipcMain.handle('share:lan', () => engine.getLanInfo());
 ipcMain.handle('share:cloudflare-start', (_e, name) => engine.startCloudflare(name));
 ipcMain.handle('share:cloudflare-stop', () => engine.stopCloudflare());
 ipcMain.handle('app:copy', (_e, value) => { clipboard.writeText(String(value || '')); return true; });
-ipcMain.handle('app:status', () => ({ dataPath: app.getPath('userData'), runtimePath: app.isPackaged ? path.join(process.resourcesPath, 'bin') : path.join(__dirname, '..', 'bin'), lastError: engine.lastError, runtimes: engine.runtimeStatus(), stats: engine.getStats() }));
+ipcMain.handle('app:status', () => ({ version: app.getVersion(), dataPath: app.getPath('userData'), runtimePath: app.isPackaged ? path.join(process.resourcesPath, 'bin') : path.join(__dirname, '..', 'bin'), lastError: engine.lastError, runtimes: engine.runtimeStatus(), stats: engine.getStats() }));
 ipcMain.handle('app:logs', () => engine.getLogs());
 ipcMain.handle('app:setup-diagnostics', () => engine.setupDiagnostics());
 ipcMain.handle('runtime:list', () => engine.runtimeCatalog());
