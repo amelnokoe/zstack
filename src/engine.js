@@ -179,7 +179,7 @@ class Engine {
   }
   getLogs() { return this.logs.slice(0, 200); }
   runtimeStatus() {
-    const versions = ['8.1', '8.2', '8.3'].map(version => {
+    const versions = Object.keys(PHP_CATALOG).map(version => {
       const executable = phpExe(version);
       return { version, installed: fs.existsSync(executable), executable };
     });
@@ -371,7 +371,7 @@ class Engine {
   }
   async createSite({ name, php = '8.3', dbType = 'sqlite', blueprint = 'blank' }) {
     name = validName(name);
-    if (!VALID_PHP.has(String(php))) throw new Error('Choose a supported PHP version: 8.1, 8.2 or 8.3.');
+    if (!PHP_CATALOG[String(php)]) throw new Error('Choose PHP 8.2 or 8.3 for new sites. PHP 8.1 is no longer offered for new projects; existing project records and archives are retained for compatibility.');
     if (!VALID_DB.has(String(dbType).toLowerCase())) throw new Error('SQLite is the supported database in V1. MariaDB support is planned for V2.');
     const db = loadDB();
     if (db.sites.some(s => s.name === name)) throw new Error(`A site named "${name}" already exists.`);
