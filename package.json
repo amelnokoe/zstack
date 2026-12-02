@@ -1,0 +1,61 @@
+{
+  "name": "zstack",
+  "version": "1.6.0",
+  "description": "ZStack \u2014 Local Development Without XAMPP. Windows-first local PHP environment.",
+  "main": "src/main.js",
+  "author": "Zynkara Technologies Limited",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "build:win": "electron-builder --win --x64",
+    "build": "npm run build:win",
+    "test": "node tests/engine-smoke.js"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.1"
+  },
+  "build": {
+    "appId": "com.zynkara.zstack",
+    "productName": "ZStack",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "renderer/**/*",
+      "package.json",
+      "tests/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "bin",
+        "to": "bin",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "requestedExecutionLevel": "requireAdministrator",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "ZStack-Setup-${version}-x64.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ZStack",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}
