@@ -52,7 +52,6 @@
       ],
       "artifactName": "ZStack-Setup-${version}-x64.${ext}",
       "icon": "assets/zstack.ico",
-      "publisherName": "Zynkara Technologies Limited"
     },
     "nsis": {
       "oneClick": false,
