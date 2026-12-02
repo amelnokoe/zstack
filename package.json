@@ -1,7 +1,7 @@
 {
   "name": "zstack",
   "version": "1.7.0",
-  "description": "ZStack — Local Development Without XAMPP. Windows-first local PHP environment.",
+  "description": "ZStack — Your Development Workspace. A Windows-first local PHP development environment.",
   "main": "src/main.js",
   "author": "Zynkara Technologies Limited",
   "license": "UNLICENSED",
