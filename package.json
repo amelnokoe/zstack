@@ -8,7 +8,7 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron .",
-    "build:win": "build:win": "electron-builder --win --x64 --publish never",,
+    "build:win": "build:win": "electron-builder --win --x64 --publish never",
     "build": "npm run build:win",
     "test": "node tests/engine-smoke.js"
   },
