@@ -52,6 +52,7 @@ ipcMain.handle('app:setup-diagnostics', () => engine.setupDiagnostics());
 ipcMain.handle('runtime:list', () => engine.runtimeCatalog());
 ipcMain.handle('runtime:prerequisites', () => engine.checkPhpPrerequisites());
 ipcMain.handle('runtime:open-vcredist', () => shell.openExternal('https://aka.ms/vs/17/release/vc_redist.x64.exe'));
+ipcMain.handle('runtime:install-essentials', event => engine.installEssentialRuntimes(progress => { if (!event.sender.isDestroyed()) event.sender.send('runtime:progress', progress); }));
 ipcMain.handle('runtime:caddy-install', event => engine.installCaddyRuntime(progress => { if (!event.sender.isDestroyed()) event.sender.send('runtime:progress', progress); }));
 ipcMain.handle('runtime:caddy-remove', () => engine.removeCaddyRuntime());
 ipcMain.handle('runtime:install', (event, version) => engine.installPhpRuntime(version, progress => { if (!event.sender.isDestroyed()) event.sender.send('runtime:progress', progress); }));
