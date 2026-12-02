@@ -1,20 +1,22 @@
 {
   "name": "zstack",
   "version": "1.7.0",
-  "description": "ZStack \u2014 Local Development Without XAMPP. Windows-first local PHP environment.",
+  "description": "ZStack — Local Development Without XAMPP. Windows-first local PHP environment.",
   "main": "src/main.js",
   "author": "Zynkara Technologies Limited",
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
     "dev": "electron .",
-    "build:win":"electron-builder --win --x64 --publish never",
+    "build:win": "node scripts/build-icon.js && electron-builder --win --x64 --publish never",
     "build": "npm run build:win",
     "test": "node tests/engine-smoke.js && node tests/branding-smoke.js"
   },
   "devDependencies": {
     "electron": "^45.5.0",
-    "electron-builder": "^26.18.1"
+    "electron-builder": "^26.18.1",
+    "sharp": "^0.33.5",
+    "png-to-ico": "^2.0.1"
   },
   "build": {
     "appId": "com.zynkara.zstack",
@@ -48,7 +50,8 @@
           ]
         }
       ],
-      "artifactName": "ZStack-Setup-${version}-x64.${ext}"
+      "artifactName": "ZStack-Setup-${version}-x64.${ext}",
+      "icon": "assets/zstack.ico"
     },
     "nsis": {
       "oneClick": false,
