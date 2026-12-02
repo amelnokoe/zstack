@@ -1,7 +1,16 @@
-# ZStack 1.7.0 — Your Development Workspace
+# ZStack 1.8.0 — Your Development Workspace
 
 **ZStack — Your Development Workspace**  
-Published by Zynkara Technologies Limited. ZStack is local-first: no account is required to create and manage projects.
+Published by Zynkara Technologies Limited. ZStack is local-first: no account is required to create and manage local projects.
+
+## What's new in 1.8.0
+
+- Guided first-run setup with a single **Set up ZStack automatically** action.
+- Installs the official Microsoft Visual C++ x64 prerequisite when missing. The downloaded installer is checked for a valid Microsoft Authenticode signature before it is executed silently.
+- Installs and verifies Caddy 2.11.7 and PHP 8.3.37 as the recommended essentials.
+- PHP 8.2 remains available as an optional additional runtime; it is not required for a standard setup.
+- Staged progress reporting and a final readiness check.
+- Existing local projects, workspace data and runtime verification are retained.
 
 ## Product overview
 
@@ -13,14 +22,23 @@ Published by Zynkara Technologies Limited. ZStack is local-first: no account is 
 - Windows hosts-file backup before ZStack adds a domain; removal is limited to matching `127.0.0.1` entries.
 - Built-in Runtime Manager for verified PHP 8.2.36, PHP 8.3.37 and Caddy 2.11.7 Windows x64 packages.
 - HTTPS runtime downloads, pinned checksums, staging extraction and executable/version validation before activation.
-- Microsoft Visual C++ v14 x64 prerequisite detection; PHP installation is blocked with instructions if it is missing.
-- Dashboard runtime readiness, first-run setup diagnostics, clone, `.zstack` export/import and recoverable delete.
-- NSIS installer configuration with Desktop/Start Menu shortcuts, install-directory choice and preservation of user data on uninstall.
+- Dashboard runtime readiness, first-run diagnostics, clone, `.zstack` export/import and recoverable delete.
+- NSIS installer with Desktop/Start Menu shortcuts and preservation of user data on uninstall.
 - Blue-and-cyan product identity, generated Windows application icon and an in-app About panel.
 
-## Brand system
+## First-run setup
 
-ZStack uses a blue-and-cyan identity on a deep charcoal interface. The source logo is `assets/zstack-mark.svg`; the multi-size Windows `.ico` file is generated from this SVG during the installer build. The desktop About panel describes the product, version, publisher and local-first model.
+1. Install and launch ZStack.
+2. Select **Set up ZStack automatically**.
+3. ZStack checks for the Microsoft Visual C++ x64 runtime. If missing, it downloads the official Microsoft installer, verifies its Authenticode signature and installs it quietly.
+4. ZStack downloads and verifies Caddy and PHP 8.3 using the pinned package checksums.
+5. When setup completes, create your first local project.
+
+An internet connection is required for first-time runtime installation. After the runtimes are installed, local project development does not require an account or a continuing internet connection. PHP 8.2 can be installed separately when a project needs it.
+
+## Accounts and privacy
+
+Local Mode remains available without an account. Cloud account registration, sign-in and synchronisation are not enabled in this build; no placeholder or simulated login is presented as real authentication. Account services require a secure Zynkara authentication backend and will be added as a separately validated feature.
 
 ## Build on Windows
 
@@ -32,43 +50,28 @@ npm test
 npm run build:win
 ```
 
-The installer is created in `dist\ZStack-Setup-1.7.0-x64.exe`. The build script generates `assets/zstack.ico` from the source SVG before Electron Builder packages the app.
+The installer is created in `dist\\ZStack-Setup-1.8.0-x64.exe`.
 
 ## Build using GitHub Actions
 
-This repository already contains the Windows installer workflow.
-
 1. Open the repository's **Actions** tab.
 2. Select **Build ZStack Windows Installer**.
-3. Choose **Run workflow** and select the `zstack-branding-v1.7` branch, or push a change to that branch.
-4. Wait for the Windows x64 build and tests to complete successfully.
-5. Open the completed run and download the `ZStack-Windows-Installer-x64` artifact.
-
-The workflow also runs automatically on pushes to `main` and `zstack-branding-v1.7`. It installs dependencies, runs `npm test`, generates the multi-size Windows icon, builds the NSIS installer and uploads the EXE.
-
-## Runtime Manager and offline use
-
-The Windows installer packages the ZStack desktop application. PHP and Caddy are installed separately through the built-in Runtime Manager on first use; this first-time download requires an internet connection. Runtime packages are downloaded over HTTPS, checked against pinned cryptographic hashes, extracted to a staging directory and validated before activation. PHP requires the Microsoft Visual C++ v14 x64 Redistributable.
-
-After the required runtimes have been installed, ZStack can manage local projects without requiring an account or a continuing internet connection. Optional online sharing and first-time runtime downloads still require connectivity.
-
-PHP 8.2 and 8.3 are the current managed versions. PHP 8.1 is no longer offered for new projects; existing project records and archives are retained for compatibility.
-
-Managed runtimes are stored in the user's application-data folder, not under Program Files. Projects and the registry are stored in the user's ZStack workspace and survive application upgrades/uninstall.
+3. Choose **Run workflow** and select the `zstack-v1.8.0` branch, or push a change to that branch.
+4. Wait for dependency installation, tests, Windows NSIS packaging and artifact upload.
+5. Download `ZStack-Windows-Installer-x64` from the completed run.
 
 ## Release validation
 
-A successful GitHub Actions build confirms that the automated tests and packaging steps completed. It does not replace Windows acceptance testing. Before public distribution, test on a clean Windows 10/11 x64 machine:
+A successful GitHub Actions build confirms automated tests and packaging; it does not replace Windows acceptance testing. Before public distribution, test on a clean Windows 10/11 x64 machine:
 
-- Install, launch, repair/upgrade and uninstall the NSIS package.
-- Generate and inspect the app icon at small Windows sizes.
-- Install PHP 8.2, PHP 8.3 and Caddy from Runtime Manager.
-- Confirm Visual C++ prerequisite handling.
+- Install, launch, upgrade and uninstall the NSIS package.
+- Complete the guided prerequisite and runtime installation on a clean PC.
+- Confirm the Microsoft signature check blocks an invalid installer.
 - Create, start, stop and reopen a local site.
 - Check hosts-file elevation, ports 80/443, local HTTPS and LAN access.
-- Confirm user projects and settings survive an application upgrade and uninstall as intended.
+- Confirm projects and settings survive an application upgrade and uninstall as intended.
 
-Caddy internal certificates may still produce browser trust warnings; automatic installation into the Windows trust store is not claimed. Cloudflare Tunnel is optional and is not bundled. MariaDB, Mail Catcher and one-click WordPress/Laravel provisioning are not implemented in this release.
+Caddy internal certificates may still produce browser trust warnings. Cloudflare Tunnel is optional and is not bundled. MariaDB, Mail Catcher and one-click WordPress/Laravel provisioning are not implemented in this release.
 
 ## Development
 
