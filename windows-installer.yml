@@ -1,0 +1,60 @@
+name: Build ZStack Windows Installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'renderer/**'
+      - 'bin/**'
+      - 'package.json'
+      - '.github/workflows/windows-installer.yml'
+      - 'tests/**'
+
+permissions:
+  contents: read
+
+env:
+  CI: true
+
+jobs:
+  build-windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run engine tests
+        run: npm test
+
+      - name: Build NSIS installer
+        run: npm run build:win
+
+      - name: Verify installer output
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path dist -Filter 'ZStack-Setup-*-x64.exe' -File | Select-Object -First 1
+          if (-not $installer) { throw 'NSIS installer was not produced.' }
+          if ($installer.Length -lt 10MB) { Write-Warning "Installer is unusually small ($($installer.Length) bytes). Confirm runtime downloads are configured for first run." }
+          Get-FileHash $installer.FullName -Algorithm SHA256 | Format-List
+          "Installer: $($installer.Name)" | Out-File -FilePath dist/BUILD-RESULT.txt -Encoding utf8
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZStack-Windows-Installer-x64
+          path: |
+            dist/ZStack-Setup-*-x64.exe
+            dist/BUILD-RESULT.txt
+          if-no-files-found: error
+          retention-days: 14
