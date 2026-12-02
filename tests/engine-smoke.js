@@ -19,6 +19,9 @@ const Engine = require('../src/engine');
   if (engine.listSites().length !== 3) throw new Error('Site registry count mismatch');
   if (engine.getStats().totalSites !== 3) throw new Error('Dashboard statistics mismatch');
   if (!engine.runtimeStatus().php.some(v => v.version === '8.3')) throw new Error('Runtime diagnostics missing PHP versions');
+  if (engine.runtimeStatus().php.some(v => v.version === '8.1')) throw new Error('PHP 8.1 should not appear as a supported current runtime');
+  let retiredPhpBlocked = false; try { await engine.createSite({ name: 'legacy-new', php: '8.1' }); } catch { retiredPhpBlocked = true; }
+  if (!retiredPhpBlocked) throw new Error('New projects should not be created with retired PHP 8.1');
   const setup = await engine.setupDiagnostics();
   if (typeof setup.supported !== 'boolean' || !Array.isArray(setup.ports) || setup.ports.length !== 2 || !setup.runtime) throw new Error('First-run setup diagnostics are incomplete');
   const catalog = engine.runtimeCatalog();
