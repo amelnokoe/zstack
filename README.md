@@ -1,9 +1,9 @@
-# ZStack V1.6 — Windows source and installer build pack
+# ZStack 1.7.0 — Your Development Workspace
 
-**ZStack — Local Development Without XAMPP**  
-Powered by Zynkara Technologies Limited.
+**ZStack — Your Development Workspace**  
+Published by Zynkara Technologies Limited. ZStack is local-first: no account is required to create and manage projects.
 
-## Included in V1.6
+## Product overview
 
 - Electron desktop shell with context isolation, a preload-only API, renderer CSP and no Node integration in the UI.
 - Persistent site registry and projects under the per-user ZStack workspace, separate from the install folder.
@@ -17,7 +17,7 @@ Powered by Zynkara Technologies Limited.
 - Dashboard runtime readiness, first-run setup diagnostics, clone, `.zstack` export/import and recoverable delete.
 - NSIS installer configuration with Desktop/Start Menu shortcuts, install-directory choice and preservation of user data on uninstall.
 
-## Build the Windows EXE
+## Brand system\n\nZStack uses a blue-and-cyan identity on a deep charcoal interface. The source logo is `assets/zstack-mark.svg`; the Windows `.ico` file is generated from this SVG during the installer build so the application and installer share the same mark. The desktop About panel describes the product, version, publisher and local-first model.\n\n## Build the Windows EXE
 
 The installer must be built on Windows x64. This source pack includes two supported routes:
 
@@ -33,7 +33,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\BUILD-WINDOWS.ps1
 ```
 
-5. The installer will be created in `dist\ZStack-Setup-1.6.0-x64.exe` (the exact name follows the package version).
+5. The installer will be created in `dist\ZStack-Setup-1.7.0-x64.exe` (the exact name follows the package version).
 
 ### Option B — Build using GitHub Actions
 
@@ -43,7 +43,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 4. Wait for the workflow to finish successfully.
 5. Open the completed run and download the `ZStack-Windows-Installer-x64` artifact.
 
-The workflow runs on a Windows x64 GitHub-hosted runner, installs dependencies, runs `npm test`, builds the NSIS installer and uploads the `.exe` as an artifact.
+The workflow runs on a Windows x64 GitHub-hosted runner, installs dependencies, runs `npm test`, generates the multi-size Windows icon, builds the NSIS installer and uploads the `.exe` as an artifact. It runs on pushes to `main` and `zstack-branding-v1.7`, or by manual dispatch.
 
 ## Runtime Manager
 
@@ -51,9 +51,9 @@ The Runtime Manager installs the official Windows x64 PHP NTS and Caddy packages
 
 Managed runtimes are stored in the user's application-data folder, not under Program Files. Projects and the registry are stored in the user's ZStack workspace and survive application upgrades/uninstall.
 
-## Important release status
+## Release validation status
 
-This ZIP is a **source/build pack**, not the compiled Windows installer. The Windows build workflow has been prepared but has not yet run. A successful compile is not the same as Windows acceptance testing. Before public distribution, test on a clean Windows 10/11 x64 machine:
+This ZIP is a **source/build pack**, not the compiled Windows installer. The Windows build workflow must complete successfully for each release candidate before distribution. A successful compile is not the same as Windows acceptance testing. Before public distribution, test on a clean Windows 10/11 x64 machine:
 
 - Install, launch, repair/upgrade and uninstall the NSIS package.
 - Install PHP 8.2, PHP 8.3 and Caddy from Runtime Manager.
