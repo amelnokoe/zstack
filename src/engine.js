@@ -134,6 +134,7 @@ class Engine {
     this.caddyReady = false;
     this.lastError = null;
     this.logs = [];
+    this.setupInProgress = false;
   }
   listSites() {
     const db = loadDB();
@@ -259,6 +260,57 @@ class Engine {
       return { supported: true, installed, message: installed ? 'Microsoft Visual C++ v14 x64 runtime detected.' : 'Microsoft Visual C++ v14 x64 runtime is required by PHP.' };
     } catch {
       return { supported: true, installed: false, message: 'Microsoft Visual C++ v14 x64 runtime was not detected. Install it before PHP.' };
+    }
+  }
+  async installVCRedist() {
+    const current = await this.checkPhpPrerequisites();
+    if (!current.supported || current.installed) return { installed: true, alreadyInstalled: true };
+    if (process.platform !== 'win32') throw new Error('The Visual C++ prerequisite installer is available on Windows only.');
+    const installer = path.join(os.tmpdir(), `zstack-vcredist-${process.pid}-${Date.now()}.exe`);
+    const psQuote = value => `'${String(value).replace(/'/g, "''")}'`;
+    const command = [
+      "$ErrorActionPreference = 'Stop'",
+      `$installer = ${psQuote(installer)}`,
+      "try {",
+      "  Invoke-WebRequest -Uri 'https://aka.ms/vs/17/release/vc_redist.x64.exe' -OutFile $installer -UseBasicParsing",
+      "  $signature = Get-AuthenticodeSignature -FilePath $installer",
+      "  if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'The downloaded Visual C++ installer does not have a valid Microsoft signature. Installation was blocked.' }",
+      "  $process = Start-Process -FilePath $installer -ArgumentList '/install','/quiet','/norestart' -Wait -PassThru",
+      "  if ($process.ExitCode -notin @(0, 3010, 1638)) { throw \"Microsoft Visual C++ installer failed with exit code $($process.ExitCode).\" }",
+      "} finally { if (Test-Path $installer) { Remove-Item $installer -Force } }"
+    ].join('; ');
+    await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command], { windowsHide: true, timeout: 240000, maxBuffer: 2 * 1024 * 1024 });
+    const verified = await this.checkPhpPrerequisites();
+    if (!verified.installed) throw new Error('The Microsoft Visual C++ installer completed, but Windows still does not report the required x64 runtime. Restart Windows if an update is pending, then retry.');
+    this.log('Microsoft Visual C++ v14 x64 prerequisite installed and verified.');
+    return { installed: true };
+  }
+  async installEssentialRuntimes(onProgress = () => {}) {
+    if (this.setupInProgress) throw new Error('ZStack environment setup is already running.');
+    this.setupInProgress = true;
+    const report = (phase, percent, message) => onProgress({ phase, percent, message });
+    try {
+      report('prerequisite', 2, 'Checking Microsoft Visual C++ prerequisite…');
+      const prerequisite = await this.checkPhpPrerequisites();
+      if (prerequisite.supported && !prerequisite.installed) {
+        report('prerequisite', 5, 'Installing Microsoft Visual C++ runtime securely…');
+        await this.installVCRedist();
+      }
+      const catalog = this.runtimeCatalog();
+      if (!catalog.caddy.some(item => item.installed)) {
+        await this.installCaddyRuntime(p => report('caddy', 10 + Math.round((p.percent || 0) * 0.35), p.message || 'Installing Caddy web server…'));
+      }
+      const php = this.runtimeCatalog().php.find(item => item.major === '8.3');
+      if (!php?.installed) {
+        await this.installPhpRuntime('8.3', p => report('php', 50 + Math.round((p.percent || 0) * 0.45), p.message || 'Installing PHP 8.3…'));
+      }
+      const final = this.runtimeStatus();
+      if (!final.caddy.installed || !final.php.some(item => item.version === '8.3' && item.installed)) throw new Error('Environment setup finished without all required components. Open Runtime Manager for details.');
+      report('complete', 100, 'ZStack is ready. Caddy and PHP 8.3 are installed.');
+      this.log('Essential ZStack development environment is ready.');
+      return { ready: true, caddy: true, php: '8.3' };
+    } finally {
+      this.setupInProgress = false;
     }
   }
   async installPhpRuntime(major, onProgress = () => {}) {
