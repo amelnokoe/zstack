@@ -51,7 +51,7 @@
         }
       ],
       "artifactName": "ZStack-Setup-${version}-x64.${ext}",
-      "icon": "assets/zstack.ico",
+      "icon": "assets/zstack.ico"
     },
     "nsis": {
       "oneClick": false,
