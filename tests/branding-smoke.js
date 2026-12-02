@@ -7,7 +7,7 @@ const html = read('renderer/index.html');
 const pkg = JSON.parse(read('package.json'));
 const main = read('src/main.js');
 const checks = [
-  [pkg.version === '1.7.0', 'package version is 1.7.0'],
+  [pkg.version === '1.8.0', 'package version is 1.8.0'],
   [pkg.author === 'Zynkara Technologies Limited', 'publisher metadata is present'],
   [pkg.description.includes('Your Development Workspace'), 'new product description is present'],
   [html.includes('Your Development Workspace'), 'new product tagline is present'],
@@ -16,9 +16,16 @@ const checks = [
   [fs.existsSync(path.join(root, 'scripts', 'build-icon.js')), 'Windows icon build script is present'],
   [!html.includes('Local Development, Without XAMPP'), 'retired tagline is removed'],
   [html.includes('id="aboutPanel"'), 'About ZStack panel is present'],
+  [html.includes('setupEssentials()'), 'guided one-click setup is wired into the UI'],
+  [html.includes('Set up ZStack automatically'), 'first-run setup has a clear automatic action'],
+  [html.includes('ZStack · Your Development Workspace') || html.includes('Your Development Workspace'), 'workspace branding is present'],
   [html.includes('LOCAL MODE · NO ACCOUNT REQUIRED'), 'local-first mode is visible'],
   [html.includes('id="aboutVersion"'), 'About panel exposes version label'],
-  [main.includes("title: 'ZStack — Your Development Workspace'"), 'desktop window title is updated']
+  [main.includes("title: 'ZStack — Your Development Workspace'"), 'desktop window title is updated'],
+  [read('src/engine.js').includes('installEssentialRuntimes'), 'engine provides guided essentials installation'],
+  [read('src/engine.js').includes('Get-AuthenticodeSignature'), 'Microsoft prerequisite installer signature is verified'],
+  [read('src/preload.js').includes("'runtime:install-essentials'"), 'guided setup is exposed through the isolated preload API'],
+  [main.includes("'runtime:install-essentials'"), 'guided setup IPC handler is registered']
 ];
 const failed = checks.filter(([ok]) => !ok);
 for (const [ok, label] of checks) console.log((ok ? 'PASS: ' : 'FAIL: ') + label);
