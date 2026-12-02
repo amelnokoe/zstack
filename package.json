@@ -51,7 +51,8 @@
         }
       ],
       "artifactName": "ZStack-Setup-${version}-x64.${ext}",
-      "icon": "assets/zstack.ico"
+      "icon": "assets/zstack.ico",
+      "publisherName": "Zynkara Technologies Limited"
     },
     "nsis": {
       "oneClick": false,
@@ -59,7 +60,11 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "ZStack",
-      "deleteAppDataOnUninstall": false
-    }
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "assets/zstack.ico",
+      "uninstallerIcon": "assets/zstack.ico",
+      "installerHeaderIcon": "assets/zstack.ico"
+    },
+    "copyright": "Copyright © 2026 Zynkara Technologies Limited"
   }
 }
