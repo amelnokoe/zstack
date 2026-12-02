@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">ZStack mark</title>
+  <defs>
+    <linearGradient id="z" x1="20" y1="20" x2="236" y2="236" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#38BDF8"/>
+      <stop offset="1" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="38" y1="32" x2="218" y2="224" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#67E8F9" stop-opacity=".95"/>
+      <stop offset="1" stop-color="#2563EB" stop-opacity=".25"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="54" fill="#101827"/>
+  <rect x="13" y="13" width="230" height="230" rx="53" fill="none" stroke="url(#edge)" stroke-width="2"/>
+  <path d="M66 73h125v27L103 156h88v27H65v-27l88-56H66V73Z" fill="url(#z)"/>
+  <path d="M66 73h125" stroke="#E0F2FE" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/>
+</svg>
