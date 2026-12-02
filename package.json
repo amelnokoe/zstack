@@ -1,7 +1,7 @@
 {
   "name": "zstack",
-  "version": "1.8.0",
-  "description": "ZStack — Your Development Workspace. A guided Windows-first local PHP development environment.",
+  "version": "1.9.0",
+  "description": "ZStack — Your Development Workspace. A redesigned Windows-first local PHP development workspace.",
   "main": "src/main.js",
   "author": "Zynkara Technologies Limited",
   "license": "UNLICENSED",
