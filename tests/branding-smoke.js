@@ -7,10 +7,15 @@ const html = read('renderer/index.html');
 const pkg = JSON.parse(read('package.json'));
 const main = read('src/main.js');
 const checks = [
-  [pkg.version === '1.8.0', 'package version is 1.8.0'],
+  [pkg.version === '1.9.0', 'package version is 1.9.0'],
   [pkg.author === 'Zynkara Technologies Limited', 'publisher metadata is present'],
   [pkg.description.includes('Your Development Workspace'), 'new product description is present'],
   [html.includes('Your Development Workspace'), 'new product tagline is present'],
+  [html.includes('id="wordPressStudio"'), 'WordPress Studio is reserved as a future module'],
+  [html.includes('id="workspaceModules"'), 'developer tools workspace is present'],
+  [html.includes('function navTo(id,button)'), 'workspace navigation is wired'],
+  [html.includes('WINDOWS · V1.9'), 'workspace version label is updated'],
+  [html.includes('Database Manager') && html.includes('Mail Catcher'), 'planned developer tools are clearly labelled'],
   [html.includes('../assets/zstack-mark.svg'), 'desktop UI uses the shared SVG logo asset'],
   [fs.existsSync(path.join(root, 'assets', 'zstack-mark.svg')), 'source SVG logo is present'],
   [fs.existsSync(path.join(root, 'scripts', 'build-icon.js')), 'Windows icon build script is present'],
