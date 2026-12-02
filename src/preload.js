@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('zstack', Object.freeze({
   runtimes: () => ipcRenderer.invoke('runtime:list'),
   prerequisites: () => ipcRenderer.invoke('runtime:prerequisites'),
   openVCRedist: () => ipcRenderer.invoke('runtime:open-vcredist'),
+  installEssentials: () => ipcRenderer.invoke('runtime:install-essentials'),
   installCaddy: () => ipcRenderer.invoke('runtime:caddy-install'),
   removeCaddy: () => ipcRenderer.invoke('runtime:caddy-remove'),
   installRuntime: version => ipcRenderer.invoke('runtime:install', version),
