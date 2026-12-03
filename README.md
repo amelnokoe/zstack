@@ -1,12 +1,16 @@
-# ZStack 1.9.0 — Your Development Workspace
+# ZStack 1.9.1 — Your Development Workspace
 
 **ZStack — Your Development Workspace**  
 Published by Zynkara Technologies Limited. ZStack is local-first: no account is required to create and manage local projects.
 
-## What's new in 1.9.0
+## What's new in 1.9.1
+
+- Replaced long-page scrolling navigation with isolated Overview, My Projects, Runtime Manager, Add-ons and Activity & Logs views.
+- Added a dedicated Add-ons workspace for planned Database Manager, Mail Catcher, Blueprint Library and WordPress Studio extensions.
+- Rebuilt project import entry as an in-app dialog followed by a filtered Windows `.zstack` archive picker.
 
 - Complete professional workspace interface refresh with clearer navigation, project overview and responsive visual design.
-- Dedicated navigation for Overview, My Projects, Runtime Manager, Developer Tools, WordPress Studio and Activity & Logs.
+- Dedicated navigation for Overview, My Projects, Runtime Manager, Add-ons and Activity & Logs.
 - Existing project actions remain available: create, start, stop, open, clone, export, import, delete and network sharing.
 - Runtime Manager and guided first-run setup are retained.
 - WordPress Studio is introduced as a clearly marked future module. WordPress is not bundled, installed or provisioned in this release.
@@ -28,7 +32,7 @@ Published by Zynkara Technologies Limited. ZStack is local-first: no account is 
 
 ## WordPress Studio roadmap
 
-WordPress will be an integrated ZStack module in a future release. The planned Studio will provide guided WordPress installation, multiple local WordPress sites and WordPress-specific management. WordPress core will be downloaded on demand rather than included in the base Windows installer. This 1.9.0 release does not contain a WordPress installer or bundled WordPress files.
+WordPress will be an integrated ZStack module in a future release. The planned Studio will provide guided WordPress installation, multiple local WordPress sites and WordPress-specific management. WordPress core will be downloaded on demand rather than included in the base Windows installer. This 1.9.1 release does not contain a WordPress installer or bundled WordPress files.
 
 ## First-run setup
 
@@ -54,13 +58,13 @@ npm test
 npm run build:win
 ```
 
-The installer is created in `dist\\ZStack-Setup-1.9.0-x64.exe`.
+The installer is created in `dist\\ZStack-Setup-1.9.1-x64.exe`.
 
 ## Build using GitHub Actions
 
 1. Open the repository's **Actions** tab.
 2. Select **Build ZStack Windows Installer**.
-3. Choose **Run workflow** and select the `zstack-v1.9.0` branch, or push a change to that branch.
+3. Choose **Run workflow** and select the `zstack-v1.9.1-ui-fixes` branch, or push a change to that branch.
 4. Wait for dependency installation, tests, Windows NSIS packaging and artifact upload.
 5. Download `ZStack-Windows-Installer-x64` from the completed run.
 
