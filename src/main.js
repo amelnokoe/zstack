@@ -36,7 +36,8 @@ ipcMain.handle('sites:export', async (_e, name) => {
   return engine.exportSite(name, result.filePath);
 });
 ipcMain.handle('sites:import', async (_e, requestedName) => {
-  const result = await dialog.showOpenDialog(win, { title: 'Import ZStack site', properties: ['openFile'], filters: [{ name: 'ZStack Site', extensions: ['zstack'] }] });
+  if (!win || win.isDestroyed()) throw new Error('ZStack window is not available. Please reopen the app and try again.');
+  const result = await dialog.showOpenDialog(win, { title: 'Select a ZStack project archive', defaultPath: app.getPath('downloads'), buttonLabel: 'Import project', properties: ['openFile'], filters: [{ name: 'ZStack Project Archive (*.zstack)', extensions: ['zstack'] }] });
   if (result.canceled || !result.filePaths[0]) return { canceled: true };
   return engine.importSite(result.filePaths[0], requestedName);
 });
