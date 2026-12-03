@@ -7,15 +7,19 @@ const html = read('renderer/index.html');
 const pkg = JSON.parse(read('package.json'));
 const main = read('src/main.js');
 const checks = [
-  [pkg.version === '1.9.0', 'package version is 1.9.0'],
+  [pkg.version === '1.9.1', 'package version is 1.9.1'],
   [pkg.author === 'Zynkara Technologies Limited', 'publisher metadata is present'],
   [pkg.description.includes('Your Development Workspace'), 'new product description is present'],
   [html.includes('Your Development Workspace'), 'new product tagline is present'],
   [html.includes('id="wordPressStudio"'), 'WordPress Studio is reserved as a future module'],
   [html.includes('id="workspaceModules"'), 'developer tools workspace is present'],
-  [html.includes('function navTo(id,button)'), 'workspace navigation is wired'],
-  [html.includes('WINDOWS · V1.9'), 'workspace version label is updated'],
-  [html.includes('Database Manager') && html.includes('Mail Catcher'), 'planned developer tools are clearly labelled'],
+  [html.includes('function navTo(id,button)') && html.includes('buildWorkspacePages()'), 'workspace navigation uses isolated page views'],
+  [html.includes('data-view=\"overview\"') && html.includes('data-view=\"projects\"') && html.includes('data-view=\"runtime\"'), 'primary workspace tabs are registered'],
+  [html.includes(\"addons:{title:'Add-ons'\") && html.includes(\"items:['workspaceModules','wordPressStudio']\"), 'planned extensions are grouped under Add-ons'],
+  [html.includes('id=\"importModal\"') && html.includes('function confirmImportSite()'), 'project import has a visible in-app dialog'],
+  [html.includes('Choose archive &amp; import') && main.includes(\"title: 'Select a ZStack project archive'\"), 'project import opens a filtered archive picker'],
+  [html.includes('WINDOWS · V1.9.1'), 'workspace version label is updated'],
+  [html.includes('Database Manager') && html.includes('Mail Catcher') && html.includes('Blueprint Library'), 'planned developer tools are clearly labelled'],
   [html.includes('../assets/zstack-mark.svg'), 'desktop UI uses the shared SVG logo asset'],
   [fs.existsSync(path.join(root, 'assets', 'zstack-mark.svg')), 'source SVG logo is present'],
   [fs.existsSync(path.join(root, 'scripts', 'build-icon.js')), 'Windows icon build script is present'],
