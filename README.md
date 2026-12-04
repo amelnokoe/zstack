@@ -60,7 +60,7 @@ ZStack remembers which sites were running when the application closed and attemp
 ## Runtime Manager
 
 ZStack manages:
-- Caddy **2.11.7**
+- Caddy **2.11.9**
 - PHP **8.2.36** and **8.3.37**
 - MySQL Community Server **8.4.13**
 
