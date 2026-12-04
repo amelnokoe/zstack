@@ -32,7 +32,7 @@ const checks = [
   [main.includes('https://wordpress.studio/download/'), 'WordPress Studio install action opens the official download page'],
   [preload.includes("ipcRenderer.invoke('mysql:install')") && preload.includes("ipcRenderer.invoke('mysql:start')") && preload.includes("ipcRenderer.invoke('mysql:stop')"), 'MySQL controls use the isolated preload bridge'],
   [preload.includes("ipcRenderer.invoke('wordpress:status')") && preload.includes("ipcRenderer.invoke('wordpress:launch')"), 'WordPress Studio uses the isolated preload bridge'],
-  [preload.includes("ipcRenderer.invoke('wordpress:create', data)") && preload.includes("ipcRenderer.invoke('sites:wpAdmin')"), 'native WordPress creation and WP Admin use the isolated preload bridge'],
+  [preload.includes("ipcRenderer.invoke('wordpress:create', data)") && preload.includes("ipcRenderer.invoke('sites:wpAdmin', name)"), 'native WordPress creation and WP Admin use the isolated preload bridge'],
   [html.includes('id="mysqlRuntimeRow"') && html.includes('function installMySQL()'), 'MySQL is exposed in Runtime Manager'],
   [html.includes('NATIVE WORDPRESS INSTALLER') && html.includes('id="wpAdminPassword"') && html.includes('function suggestDomain()'), 'guided native WordPress creation form is present'],
   [html.includes('WP Admin') && html.includes('Database</button>'), 'WordPress sites expose admin and database actions'],
