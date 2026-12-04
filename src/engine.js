@@ -395,7 +395,13 @@ class Engine {
       onProgress({ phase: 'verify', percent: 100, message: 'Caddy package checksum verified.' });
       const psQuote = value => `'${String(value).replace(/'/g, "''")}'`;
       onProgress({ phase: 'extract', percent: 0, message: 'Extracting Caddy…' });
-      await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `Expand-Archive -LiteralPath ${psQuote(archive)} -DestinationPath ${psQuote(staging)} -Force`], { windowsHide: true, maxBuffer: 10 * 1024 * 1024 });
+      try {
+        await execFileAsync('tar.exe', ['-xf', archive, '-C', staging], { windowsHide: true, timeout: 300000, maxBuffer: 10 * 1024 * 1024 });
+      } catch (tarError) {
+        this.log('Windows tar extraction failed; trying PowerShell Expand-Archive: ' + tarError.message);
+        await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `Expand-Archive -LiteralPath ${psQuote(archive)} -DestinationPath ${psQuote(staging)} -Force`], { windowsHide: true, timeout: 300000, maxBuffer: 10 * 1024 * 1024 });
+      }
+      this.log('Caddy archive extracted. Entries: ' + fs.readdirSync(staging).slice(0, 20).join(', '));
       const discoveredFiles = [];
       const walkCaddy = (folder, depth = 0) => {
         if (depth > 8) return;
