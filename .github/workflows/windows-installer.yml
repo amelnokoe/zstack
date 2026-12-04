@@ -3,7 +3,7 @@ name: Build ZStack Windows Installer
 on:
   workflow_dispatch:
   push:
-    branches: [main, zstack-branding-v1.7, zstack-v1.8.0, zstack-v1.9.0, zstack-v1.9.1-ui-fixes]
+    branches: [main, zstack-branding-v1.7, zstack-v1.8.0, zstack-v1.9.0, zstack-v1.9.1-ui-fixes, zstack-v1.10.0-mysql-wordpress-studio]
     paths:
       - 'src/**'
       - 'renderer/**'
