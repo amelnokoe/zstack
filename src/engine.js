@@ -946,11 +946,11 @@ class Engine {
     proc.stdout?.on('data', d => this.log(`[Caddy] ${d.toString().trim()}`));
     proc.stderr?.on('data', d => this.log(`[Caddy] ${d.toString().trim()}`));
     proc.once('error', e => { this.caddyReady = false; this.log('Caddy could not start: ' + e.message); });
-    await waitForTcpPort(HTTP_PORT, 45000, () => proc.exitCode === null && proc.signalCode === null);
+    const requiredPorts = HTTP_ONLY ? [HTTP_PORT] : [HTTP_PORT, HTTPS_PORT];
     // On Windows, Caddy may take longer to provision its local CA certificate on
-    // first launch. Do not fail site creation while the HTTPS listener is still
-    // being initialized; the HTTP listener alone is not sufficient readiness.
-    await waitForTcpPort(HTTPS_PORT, 60000, () => proc.exitCode === null && proc.signalCode === null);
+    // first launch. Production waits for both listeners; the HTTP-only CI mode
+    // deliberately requires only its single HTTP listener.
+    await Promise.all(requiredPorts.map(port => waitForTcpPort(port, 60000, () => proc.exitCode === null && proc.signalCode === null)));
     this.caddyReady = true;
     return true;
   }
