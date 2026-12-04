@@ -42,6 +42,10 @@ const PHP_CATALOG = {
 };
 const VALID_DB = new Set(['sqlite', 'mysql']);
 const PORT_BASE = 19010;
+const HTTP_PORT = Number.parseInt(process.env.ZSTACK_HTTP_PORT || '80', 10);
+const HTTPS_PORT = Number.parseInt(process.env.ZSTACK_HTTPS_PORT || '443', 10);
+if (!Number.isInteger(HTTP_PORT) || HTTP_PORT < 1 || HTTP_PORT > 65535 || !Number.isInteger(HTTPS_PORT) || HTTPS_PORT < 1 || HTTPS_PORT > 65535) throw new Error('ZStack HTTP/HTTPS port configuration is invalid.');
+function localSiteUrl(domain) { return 'https://' + domain + (HTTPS_PORT === 443 ? '' : ':' + HTTPS_PORT); }
 
 function ensureDir(p) { fs.mkdirSync(p, { recursive: true }); }
 function validName(value) {
@@ -131,14 +135,14 @@ function validateArchiveListing(entries, verboseLines = []) {
 
 function buildCaddyfile(sites) {
   let out = '{\n  admin off\n}\n\n';
-  out += ':80 {\n';
+  out += ':' + HTTP_PORT + ' {\n';
   for (const s of sites) {
     out += `  redir /${s.name} /${s.name}/ 308\n`;
     out += `  handle_path /${s.name}/* {\n    root * "${path.join(SITES_DIR, s.name).replace(/\\/g, '/')}"\n    php_fastcgi 127.0.0.1:${s.phpPort}\n    file_server\n  }\n`;
   }
   out += '}\n\n';
   for (const s of sites) {
-    out += `https://${s.domain} {\n  root * "${path.join(SITES_DIR, s.name).replace(/\\/g, '/')}"\n  php_fastcgi 127.0.0.1:${s.phpPort}\n  file_server\n  tls internal\n}\n\n`;
+    out += `${localSiteUrl(s.domain)} {\n  root * "${path.join(SITES_DIR, s.name).replace(/\\/g, '/')}"\n  php_fastcgi 127.0.0.1:${s.phpPort}\n  file_server\n  tls internal\n}\n\n`;
   }
   return out;
 }
@@ -226,7 +230,7 @@ class Engine {
         administrator = String(stdout).trim().toLowerCase() === 'true';
       } catch { administrator = false; }
     }
-    const ports = await Promise.all([80, 443].map(port => new Promise(resolve => {
+    const ports = await Promise.all([HTTP_PORT, HTTPS_PORT].map(port => new Promise(resolve => {
       const server = net.createServer();
       server.once('error', error => resolve({ port, available: false, reason: error.code === 'EADDRINUSE' ? 'Already in use' : error.code === 'EACCES' ? 'Permission required' : error.message }));
       server.once('listening', () => server.close(() => resolve({ port, available: true, reason: 'Available' })));
@@ -866,7 +870,7 @@ class Engine {
       await this.startSite(name);
       this.log('Provisioned WordPress ' + WORDPRESS_VERSION + ' site ' + name + ' with PHP ' + php + ' and managed MySQL.');
       report('complete', 100, 'WordPress is installed and your site is running.');
-      return { ...this.listSites().find(s => s.name === name), hostWarning: site.hostWarning, wordpressVersion: WORDPRESS_VERSION, adminUser, adminUrl: 'https://' + site.domain + '/wp-admin/' };
+      return { ...this.listSites().find(s => s.name === name), hostWarning: site.hostWarning, wordpressVersion: WORDPRESS_VERSION, adminUser, adminUrl: localSiteUrl(site.domain) + '/wp-admin/' };
     } catch (error) {
       this.log('WordPress site creation failed for ' + name + ': ' + error.message);
       if (created && site) {
@@ -963,9 +967,9 @@ class Engine {
     return true;
   }
   openFolder(name) { name = validName(name); return shell.openPath(path.join(SITES_DIR, name)); }
-  openSite(name) { name = validName(name); const s = loadDB().sites.find(x => x.name === name); if (!s) throw new Error('Site not found.'); return shell.openExternal(`https://${s.domain}`); }
-  openWpAdmin(name) { name = validName(name); const s = loadDB().sites.find(x => x.name === name); if (!s || s.type !== 'wordpress') throw new Error('WordPress site not found.'); return shell.openExternal(`https://${s.domain}/wp-admin/`); }
-  getLanInfo() { const ip = getLanIp(); return { ip, sites: loadDB().sites.map(s => ({ name: s.name, url: `http://${ip}/${s.name}`, local: `https://${s.domain}`, running: this.phpProcs.has(s.name) })) }; }
+  openSite(name) { name = validName(name); const s = loadDB().sites.find(x => x.name === name); if (!s) throw new Error('Site not found.'); return shell.openExternal(localSiteUrl(s.domain)); }
+  openWpAdmin(name) { name = validName(name); const s = loadDB().sites.find(x => x.name === name); if (!s || s.type !== 'wordpress') throw new Error('WordPress site not found.'); return shell.openExternal(localSiteUrl(s.domain) + '/wp-admin/'); }
+  getLanInfo() { const ip = getLanIp(); return { ip, sites: loadDB().sites.map(s => ({ name: s.name, url: `http://${ip}/${s.name}`, local: localSiteUrl(s.domain), running: this.phpProcs.has(s.name) })) }; }
   async startCloudflare(name) {
     name = validName(name);
     if (!loadDB().sites.some(s => s.name === name)) throw new Error('Site not found.');
@@ -974,7 +978,7 @@ class Engine {
     if (!fs.existsSync(cf)) throw new Error('Cloudflare Tunnel runtime is missing. Add cloudflared.exe to the ZStack bin folder.');
     if (this.cfProc) { try { this.cfProc.kill(); } catch {} }
     this.cfUrl = null;
-    const proc = spawn(cf, ['tunnel', '--url', `http://localhost:80/${name}`], { cwd: DATA_ROOT, windowsHide: true });
+    const proc = spawn(cf, ['tunnel', '--url', `http://localhost:${HTTP_PORT}/${name}`], { cwd: DATA_ROOT, windowsHide: true });
     this.cfProc = proc;
     const capture = chunk => { const m = chunk.toString().match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i); if (m) this.cfUrl = m[0]; this.log(`[Cloudflare] ${chunk.toString().trim()}`); };
     proc.stdout?.on('data', capture); proc.stderr?.on('data', capture);
