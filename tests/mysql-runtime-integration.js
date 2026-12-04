@@ -30,6 +30,7 @@ Module._load = function (request) {
 const Engine = require('../src/engine');
 (async () => {
   const engine = new Engine();
+  let restoredEngine = null;
   try {
     if (process.platform !== 'win32' || process.arch !== 'x64') throw new Error('This integration test must run on Windows x64.');
     console.log('Installing the official MySQL Community Server package...');
@@ -106,7 +107,8 @@ const Engine = require('../src/engine');
     if (restoredEngine.mysqlStatus().running) throw new Error('Managed MySQL did not stop cleanly.');
     console.log('PASS: verified MySQL install and credentials; native WordPress download/config/install; WordPress DB connectivity; two independent sites; start/stop; persistent site registry and last-session restore; graceful service shutdown.');
   } finally {
-    try { await engine.stopMySQLRuntime(); } catch {}
+    try { if (restoredEngine) await restoredEngine.stopAll(); } catch (error) { console.log('Restored engine cleanup warning: ' + error.message); }
+    try { await engine.stopAll(); } catch (error) { console.log('Engine cleanup warning: ' + error.message); }
     Module._load = originalLoad;
     fs.rmSync(userData, { recursive: true, force: true });
     fs.rmSync(workspace, { recursive: true, force: true });
