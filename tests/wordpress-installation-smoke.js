@@ -9,7 +9,9 @@ const main = read('src/main.js');
 const preload = read('src/preload.js');
 const html = read('renderer/index.html');
 const pkg = JSON.parse(read('package.json'));
-const script = (html.match(/<script>([\\s\\S]*?)<\\/script>/) || [])[1];
+const scriptStart = html.indexOf('<script>');
+const scriptEnd = html.lastIndexOf('</script>');
+const script = scriptStart >= 0 && scriptEnd > scriptStart ? html.slice(scriptStart + 8, scriptEnd) : '';
 for (const [name, source] of [['engine',engine],['main',main],['preload',preload],['renderer',script]]) {
   if (!source) throw new Error(name + ' script was not found.');
   new vm.Script(source, { filename: name });
