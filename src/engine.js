@@ -774,7 +774,7 @@ class Engine {
     let site = null;
     let credentials = null;
     const domain = String(options.domain || name + '.local').trim().toLowerCase();
-    if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.local$/.test(domain)) throw new Error('Use a local domain such as mysite.local.');
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.local$/.test(domain)) throw new Error('Use a local domain such as mysite.local.');
     if (loadDB().sites.some(item => item.name === name || item.domain === domain) || fs.existsSync(path.join(SITES_DIR, name))) throw new Error('A site or local domain with that name already exists.');
     try {
       report('runtimes', 2, 'Checking and preparing Caddy, PHP and MySQL…');
