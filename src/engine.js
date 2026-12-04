@@ -608,7 +608,13 @@ class Engine {
       this.log('Verified MySQL package against SHA-256 and official MySQL MD5 checksums: ' + result.sha256 + ' / ' + result.md5 + '.');
       report('extract', 0, 'Extracting MySQL Server…');
       const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
-      await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', 'Expand-Archive -LiteralPath ' + quote(archive) + ' -DestinationPath ' + quote(staging) + ' -Force'], { windowsHide: true, timeout: 600000, maxBuffer: 10 * 1024 * 1024 });
+      try {
+        await execFileAsync('tar.exe', ['-xf', archive, '-C', staging], { windowsHide: true, timeout: 600000, maxBuffer: 10 * 1024 * 1024 });
+      } catch (tarError) {
+        this.log('Windows tar extraction was unavailable; falling back to PowerShell Expand-Archive: ' + tarError.message);
+        await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', 'Expand-Archive -LiteralPath ' + quote(archive) + ' -DestinationPath ' + quote(staging) + ' -Force'], { windowsHide: true, timeout: 600000, maxBuffer: 10 * 1024 * 1024 });
+      }
+      this.log('MySQL archive extracted to staging. Top-level entries: ' + fs.readdirSync(staging).slice(0, 20).join(', '));
       const findFile = (folder, fileName, depth = 0) => {
         if (depth > 6) return null;
         const entries = fs.readdirSync(folder, { withFileTypes: true });
