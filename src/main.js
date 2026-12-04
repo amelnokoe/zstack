@@ -112,6 +112,7 @@ ipcMain.handle('mysql:status', () => engine.mysqlStatus());
 ipcMain.handle('mysql:install', event => engine.installMySQLRuntime(progress => { if (!event.sender.isDestroyed()) event.sender.send('runtime:progress', progress); }));
 ipcMain.handle('mysql:start', () => engine.startMySQLRuntime());
 ipcMain.handle('mysql:stop', () => engine.stopMySQLRuntime());
+ipcMain.handle('mysql:create-wordpress-db', (_event, name) => engine.createWordPressDatabase(name));
 ipcMain.handle('wordpress:status', () => wordpressStudioStatus());
 ipcMain.handle('wordpress:install', () => shell.openExternal('https://wordpress.studio/app/'));
 ipcMain.handle('wordpress:launch', () => launchWordPressStudio());
