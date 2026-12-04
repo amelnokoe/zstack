@@ -396,8 +396,23 @@ class Engine {
       const psQuote = value => `'${String(value).replace(/'/g, "''")}'`;
       onProgress({ phase: 'extract', percent: 0, message: 'Extracting Caddy…' });
       await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `Expand-Archive -LiteralPath ${psQuote(archive)} -DestinationPath ${psQuote(staging)} -Force`], { windowsHide: true, maxBuffer: 10 * 1024 * 1024 });
+      const findCaddy = (folder, depth = 0) => {
+        if (depth > 5) return null;
+        for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+          const full = path.join(folder, entry.name);
+          if (entry.isFile() && entry.name.toLowerCase() === 'caddy.exe') return full;
+          if (entry.isDirectory()) { const found = findCaddy(full, depth + 1); if (found) return found; }
+        }
+        return null;
+      };
+      const discovered = findCaddy(staging);
+      if (!discovered) throw new Error('The verified Caddy archive did not contain caddy.exe.');
       const candidate = path.join(staging, 'caddy.exe');
-      if (!fs.existsSync(candidate)) throw new Error('The verified Caddy archive did not contain caddy.exe.');
+      if (discovered !== candidate) {
+        fs.copyFileSync(discovered, candidate);
+        const license = path.join(path.dirname(discovered), 'LICENSE');
+        if (fs.existsSync(license) && !fs.existsSync(path.join(staging, 'LICENSE'))) fs.copyFileSync(license, path.join(staging, 'LICENSE'));
+      }
       onProgress({ phase: 'validate', percent: 0, message: 'Validating Caddy executable…' });
       const check = await execFileAsync(candidate, ['version'], { windowsHide: true, timeout: 15000, maxBuffer: 1024 * 1024 });
       if (!String(check.stdout || check.stderr).includes(pkg.version)) throw new Error(`Caddy version validation failed. Expected ${pkg.version}.`);
