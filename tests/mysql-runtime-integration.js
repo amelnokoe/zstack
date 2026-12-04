@@ -73,7 +73,7 @@ const Engine = require('../src/engine');
     const dbCheck = await wp(firstPath, ['option', 'get', 'siteurl']);
     if (String(dbCheck.stdout).trim() !== 'https://zstack-ci-wordpress.local:18443') throw new Error('WordPress database site URL is incorrect: ' + dbCheck.stdout);
     const requestLocal = (domain, requestPath) => new Promise((resolve, reject) => {
-      const req = https.get({ hostname: '127.0.0.1', port: 18443, path: requestPath, servername: domain, rejectUnauthorized: false, headers: { Host: domain } }, response => { response.resume(); resolve(response.statusCode); });
+      const req = https.get({ hostname: '127.0.0.1', port: 18443, path: requestPath, servername: domain, rejectUnauthorized: false, headers: { Host: domain + ':18443' } }, response => { response.resume(); resolve(response.statusCode); });
       req.setTimeout(15000, () => req.destroy(new Error('Timed out requesting ' + requestPath)));
       req.on('error', reject);
     });
