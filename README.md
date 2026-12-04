@@ -61,7 +61,7 @@ WordPress Studio remains a separate application. ZStack does not bundle, repacka
 **Database compatibility:** WordPress Studio uses SQLite by default. Its documentation supports using an external MySQL server when a site's wp-config.php is configured for it. ZStack can provision a MySQL database and restricted user for that purpose. Studio's built-in phpMyAdmin supports SQLite only; use a separate database client for external MySQL sites. For a new Studio site, add an existing WordPress folder whose wp-config.php already points to MySQL. To convert an existing SQLite Studio site, follow Studio's documented export/import procedure, remove its SQLite db.php drop-in and move the old database folder out of wp-content before using the MySQL wp-config.php.
 
 Official resources:
-- [WordPress Studio app](https://wordpress.studio/app/)
+- [WordPress Studio app](https://wordpress.studio/download/)
 - [WordPress Studio documentation](https://wordpress.studio/docs/)
 - [Using WordPress Studio with an external MySQL server](https://wordpress.studio/docs/frequently-asked-questions/)
 
