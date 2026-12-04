@@ -814,7 +814,7 @@ class Engine {
         try { const sitePath = path.join(SITES_DIR, name); if (fs.existsSync(sitePath)) fs.renameSync(sitePath, path.join(SITES_DIR, name + '.failed-' + Date.now())); } catch (cleanupError) { this.log('Failed-site folder recovery warning: ' + cleanupError.message); }
       }
       if (credentials) {
-        try { await this.runMysqlCli('DROP DATABASE IF EXISTS `' + credentials.database + '`; DROP USER IF EXISTS \' ' + credentials.username + '\'@\'127.0.0.1\'; FLUSH PRIVILEGES;', this.mysqlSecret()); }
+        try { await this.runMysqlCli("DROP DATABASE IF EXISTS `" + credentials.database + "`; DROP USER IF EXISTS '" + credentials.username + "'@'127.0.0.1'; FLUSH PRIVILEGES;", this.mysqlSecret()); }
         catch (cleanupError) { this.log('Could not remove the incomplete WordPress database/user: ' + cleanupError.message); }
       }
       throw new Error('WordPress installation failed: ' + error.message + (created ? ' ZStack removed the incomplete site registration and retained its folder with a .failed suffix so you can inspect it.' : ''));
