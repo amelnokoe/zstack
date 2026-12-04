@@ -14,6 +14,7 @@ const checks = [
   [engine.includes("version: '8.4.13'") && engine.includes("mysql-8.4.13-winx64.zip"), 'MySQL Community Server LTS package is pinned'],
   [engine.includes("md5: '7b94489d5524dea9b27097068bea25a8'") && engine.includes("this.downloadVerified(MYSQL_CATALOG.url"), 'MySQL archive is checked against the official download-page checksum'],
   [engine.includes('installMySQLRuntime') && engine.includes('startMySQLRuntime') && engine.includes('stopMySQLRuntime'), 'managed MySQL install/start/stop lifecycle exists'],
+  [engine.includes('createWordPressDatabase') && engine.includes('GRANT ALL PRIVILEGES ON '), 'WordPress database helper creates a dedicated scoped database user'],
   [engine.includes("bind-address=127.0.0.1") && engine.includes("port=' + MYSQL_CATALOG.port"), 'MySQL is bound to loopback on its dedicated port'],
   [engine.includes('safeStorage.encryptString') && engine.includes('safeStorage.decryptString'), 'MySQL administrator password is protected with Electron safeStorage'],
   [engine.includes("'mysqli'") && engine.includes("'pdo_mysql'"), 'PHP MySQL extensions are enabled when available'],
