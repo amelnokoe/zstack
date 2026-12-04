@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.11.0
+
+- Added native WordPress site provisioning inside ZStack; WordPress Studio is now an optional external development tool rather than a prerequisite.
+- Added managed environment provisioning for Caddy, selectable PHP 8.2/8.3 and ZStack-managed MySQL 8.4.
+- Added verified WP-CLI 3.0.1 bootstrap and automatic WordPress 7.1.5 download, configuration and installation.
+- Added guided site details and WordPress administrator setup, generated local domains, per-site MySQL database/user provisioning and progress reporting.
+- Added WordPress Admin, database information, site folder, Open Site, Start and Stop actions.
+- Added remembered running-site state and automatic restoration of previously running sites when ZStack is reopened.
+- Redesigned the workspace with compact navigation, site rows and denser controls inspired by Local's desktop workflow while retaining ZStack branding.
+- Retained existing PHP projects, import/export, clone, LAN sharing, Runtime Manager, Add-ons and WordPress Studio integration.
+- Added source and Windows end-to-end checks for WordPress core download, installation, MySQL connection, multi-site separation and session restore.
+
 ## 1.10.0
 
 - Added optional managed MySQL Community Server 8.4.13 for Windows x64.
@@ -7,7 +19,7 @@
 - Enabled PHP mysqli and pdo_mysql extensions when present in the selected PHP runtime.
 - Integrated the official WordPress Studio app into Add-ons with detection, official download-page access and launch support for desktop, Store and CLI installations.
 - Added smoke tests for MySQL runtime metadata, secure credential handling and WordPress Studio integration.
-- Added a Windows end-to-end MySQL test covering the official download, initialization, encrypted credential storage, database/user creation, client login and graceful shutdown.
+- Added a Windows end-to-end MySQL test covering the official download, initialization, encrypted root credential, local-only startup, WordPress database/user provisioning, user login and graceful shutdown.
 - Preserved the 1.9.1 workspace navigation, project import, runtime setup and local-first workflow.
 
 ## 1.9.1
