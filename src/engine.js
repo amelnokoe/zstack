@@ -481,9 +481,9 @@ class Engine {
     if (password !== undefined) {
       optionFile = path.join(os.tmpdir(), 'zstack-mysql-client-' + process.pid + '-' + Date.now() + '.ini');
       fs.writeFileSync(optionFile, '[client]\r\nuser=root\r\npassword=' + password + '\r\nhost=127.0.0.1\r\nport=' + MYSQL_CATALOG.port + '\r\nprotocol=tcp\r\n', { mode: 0o600 });
-      args.push('--defaults-extra-file=' + optionFile);
+      args.push('--defaults-extra-file=' + optionFile, '--get-server-public-key');
     } else {
-      args.push('--no-defaults', '--protocol=tcp', '--host=127.0.0.1', '--port=' + MYSQL_CATALOG.port, '--user=root');
+      args.push('--no-defaults', '--protocol=tcp', '--host=127.0.0.1', '--port=' + MYSQL_CATALOG.port, '--user=root', '--get-server-public-key');
     }
     args.push('--batch', '--skip-column-names');
     try {
