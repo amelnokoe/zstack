@@ -66,6 +66,31 @@ main{height:100vh;overflow-y:auto;overscroll-behavior:contain}
 .import-dialog{width:min(520px,100%);margin:0;padding:26px;box-shadow:0 24px 80px #0009}
 .import-dialog .actions{margin-top:12px}
 @media(max-width:720px){aside{height:auto;position:relative;overflow:visible}main{height:auto;min-height:70vh;overflow:visible}}
+
+/* ZStack 1.11 compact desktop workspace — Local-inspired, original ZStack styling */
+body{background:#0b111b;letter-spacing:0;font-size:13px}
+aside{width:216px;padding:14px 12px;gap:9px;background:#0c1420;border-right:1px solid #1e2b3d}
+aside .brand-mark{width:34px;height:34px}aside h1{font-size:19px;letter-spacing:-.5px}aside .brand-tagline{font-size:8px;letter-spacing:.08em}aside .brand-lockup{gap:9px;margin-bottom:3px}
+aside>button:not(.nav-link){padding:8px 10px;border-radius:8px;font-size:11px}
+aside .nav-caption{font-size:9px;padding:9px 9px 2px;letter-spacing:.12em}
+aside .nav-link{padding:8px 9px;border-radius:8px;font-size:12px;gap:9px}
+aside #siteList{max-height:none;flex:1;min-height:70px;overflow:auto;border-top:1px solid #1d2b3e;padding-top:5px}
+aside #siteList>div{padding:6px 3px!important;border-bottom:1px solid #172235;font-size:11px}
+aside .brand-footer{padding:7px 9px;font-size:9px;margin-top:2px}
+aside .card{padding:9px;border-radius:9px}aside .card p{font-size:10px!important;margin:4px 0!important}
+main{padding:18px 22px;height:100vh;max-width:none}
+.top{align-items:center;margin-bottom:12px}.top h2{font-size:23px;letter-spacing:-.5px;margin:4px 0}.top .tag{font-size:9px;padding:3px 7px}.top .muted{font-size:11px}
+.card{padding:13px;border-radius:11px;margin-bottom:10px;box-shadow:none}.stats{gap:8px;margin-bottom:10px}.stats .card{min-height:72px;padding:10px}.stats strong{font-size:20px}.stats small{font-size:10px}
+#runtimeCard{padding:11px}.setup-hero{padding:15px}.setup-hero h3{font-size:18px}.setup-hero p{font-size:11px}.setup-hero .notice{padding:8px;font-size:11px}
+#sites{display:flex;flex-direction:column;gap:6px;margin-top:8px}#sites .site{display:grid;grid-template-columns:minmax(150px,1.2fr) minmax(130px,1fr) minmax(280px,2fr);align-items:center;gap:10px;padding:9px 11px;margin:0;border-radius:9px;background:#111d2b;border-color:#24354b;min-height:58px}#sites .site h3{font-size:13px;margin:0;font-weight:650}#sites .site .url{margin:0;padding:3px 6px;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sites .site .meta{font-size:10px;margin:0;line-height:1.45;overflow:hidden;text-overflow:ellipsis}#sites .site .actions{gap:4px;justify-content:flex-end}#sites .site .actions button{padding:5px 8px;font-size:10px;border-radius:6px;white-space:nowrap}#sites .site .actions button:first-child{min-width:52px}
+#empty{padding:28px;font-size:12px}.toolbar{margin:10px 0 8px}.toolbar .tag{font-size:10px}.toolbar .muted{font-size:10px}
+.create-wizard{padding:16px;background:#111d2b;border-color:#2d4869}.create-wizard .wizard-steps{margin:11px 0;padding:8px;gap:6px}.create-wizard .wizard-step{font-size:10px}.create-wizard .wizard-step b{width:20px;height:20px;margin-right:4px}.create-wizard input,.create-wizard select{padding:8px 9px;margin:4px 0 8px;font-size:12px}.create-wizard label{font-size:10px}.create-wizard .form-hint{font-size:9px;margin:-5px 0 7px}.create-wizard .actions{margin-top:8px}.create-wizard .actions button{padding:7px 11px;font-size:11px}
+.runtime-row{padding:8px 0}.runtime-row small{font-size:10px}.runtime-row b{font-size:12px}
+#workspaceModules{gap:8px}#workspaceModules .module-tile{padding:11px;min-height:90px;border-radius:10px}
+#wordPressStudio{padding:14px}
+#toast{font-size:12px;padding:10px 13px}
+@media(max-width:1100px){aside{width:190px}main{padding:14px}#sites .site{grid-template-columns:1fr 1fr}#sites .site .actions{grid-column:1/-1;justify-content:flex-start}}
+@media(max-width:720px){body{display:flex}aside{width:170px;height:100vh;position:relative}main{height:100vh;padding:12px}#sites .site{display:flex;flex-wrap:wrap}#sites .site .actions{width:100%}}
 </style></head><body>
 <aside>
 <div class="brand-lockup"><img class="brand-mark" src="../assets/zstack-mark.svg" alt="ZStack"><div><h1>ZStack</h1><div class="brand-tagline">YOUR DEVELOPMENT WORKSPACE</div></div></div>
@@ -85,11 +110,19 @@ main{height:100vh;overflow-y:auto;overscroll-behavior:contain}
 <main><div id="dashboard"></div><div class="top"><div><div class="tag">WINDOWS · V1.10.0</div><h2 id="pageTitle">Overview</h2><div class="muted" id="pageDescription">Your ZStack workspace at a glance.</div></div><div class="actions"><button class="ghost small" onclick="showAbout()">About ZStack</button><button onclick="refresh()" class="ghost">↻ Refresh</button></div></div>
 <section id="setupWizard" class="card setup-hero"><div class="setup-hero-head"><div><span class="tag">WELCOME TO ZSTACK 1.10.0</span><h3 style="margin:10px 0 4px">Your workspace. Ready when you are.</h3><p class="muted" style="margin:0">Prepare the essentials automatically. ZStack installs and verifies the Microsoft prerequisite, Caddy and PHP 8.3 for you.</p></div><button class="ghost small" onclick="runSetupCheck()">System check</button></div><div id="setupResults" class="notice" style="margin-top:14px">Your setup checklist will appear here.</div><div class="actions setup-actions" style="margin-top:14px"><button id="setupEssentialsBtn" class="small" onclick="setupEssentials()">Set up ZStack automatically</button><button class="ghost small" onclick="navTo('runtime')">Advanced runtime options</button><button class="ghost small" onclick="dismissSetup()">Dismiss</button></div></section>
 <section id="createBox" class="card create-wizard" hidden>
-<div class="wizard-heading"><div><span class="tag">NEW PROJECT</span><h3 style="font-size:22px;margin:10px 0 5px">Create your workspace</h3><p class="muted" style="margin:0">Set up a local development site in a few simple steps.</p></div><button class="ghost small" onclick="hideCreate()">✕ Close</button></div>
-<div class="wizard-steps"><span class="wizard-step active"><b>01</b> Project details</span><span class="wizard-step"><b>02</b> Environment</span><span class="wizard-step"><b>03</b> Create site</span></div>
-<div class="formrow"><div><label for="siteName">PROJECT NAME</label><input id="siteName" placeholder="e.g. my-awesome-site"><p class="form-hint">This becomes your local project folder and .local address.</p></div><div><label for="blueprint">PROJECT STARTER</label><select id="blueprint"><option value="blank">Blank PHP project</option><option value="wordpress" disabled>WordPress — coming later</option><option value="laravel" disabled>Laravel — coming later</option></select><p class="form-hint">Start with a clean PHP workspace. More starters are coming.</p></div></div>
-<div class="formrow"><div><label for="phpVer">PHP VERSION</label><select id="phpVer"><option>8.3</option><option>8.2</option></select><p class="form-hint">Choose the PHP runtime this project will use.</p></div><div><label for="dbType">DATABASE</label><select id="dbType"><option value="sqlite">SQLite</option></select><p class="form-hint">SQLite is available in this release.</p></div></div>
-<div class="actions"><button onclick="createSite()">＋ Create local site</button><button class="ghost" onclick="hideCreate()">Cancel</button></div>
+ <div class="wizard-heading"><div><span class="tag">NATIVE WORDPRESS INSTALLER</span><h3 style="font-size:20px;margin:7px 0 3px">Create a new site</h3><p class="muted" style="margin:0;font-size:12px">ZStack provisions PHP, MySQL, the web server and WordPress for you.</p></div><button class="ghost small" onclick="hideCreate()">✕</button></div>
+ <div class="wizard-steps"><span class="wizard-step active"><b>01</b> Site</span><span class="wizard-step active"><b>02</b> Environment</span><span class="wizard-step active"><b>03</b> WordPress</span><span class="wizard-step"><b>04</b> Install</span></div>
+ <div class="formrow"><div><label for="siteName">SITE NAME</label><input id="siteName" placeholder="my-awesome-site" autocomplete="off"><p class="form-hint">Use lowercase letters, numbers and hyphens.</p></div><div><label for="siteDomain">LOCAL DOMAIN</label><input id="siteDomain" placeholder="my-awesome-site.local"><p class="form-hint">Generated automatically; must end in .local.</p></div></div>
+ <div class="formrow"><div><label for="siteType">PROJECT TYPE</label><select id="siteType"><option value="wordpress">WordPress website (recommended)</option><option value="php">Blank PHP project</option></select></div><div><label for="phpVer">PHP VERSION</label><select id="phpVer"><option value="8.3">PHP 8.3 · Recommended</option><option value="8.2">PHP 8.2</option></select></div></div>
+ <div class="formrow"><div><label>WEB SERVER</label><input value="Caddy · Managed by ZStack" disabled></div><div><label>DATABASE</label><input value="MySQL 8.4 · Managed by ZStack" disabled></div></div>
+ <div id="wordpressFields">
+  <div class="formrow"><div><label for="wpTitle">WEBSITE TITLE</label><input id="wpTitle" placeholder="My new website"></div><div><label for="wpVersion">WORDPRESS VERSION</label><select id="wpVersion"><option value="7.1.5">WordPress 7.1.5 · Latest stable</option></select></div></div>
+  <div class="formrow"><div><label for="wpAdminUser">ADMIN USERNAME</label><input id="wpAdminUser" value="siteadmin" autocomplete="off"></div><div><label for="wpAdminEmail">ADMIN EMAIL</label><input id="wpAdminEmail" type="email" placeholder="you@example.com"></div></div>
+  <label for="wpAdminPassword">ADMIN PASSWORD</label><input id="wpAdminPassword" type="password" autocomplete="new-password" placeholder="At least 12 characters">
+  <p class="form-hint">Your WordPress administrator password is used only during installation. ZStack does not store it in the site registry.</p>
+ </div>
+ <div class="actions"><button id="createWordPressBtn" onclick="createSite()">＋ Create Site</button><button class="ghost" onclick="hideCreate()">Cancel</button></div>
+ <div id="wordpressInstallProgress" hidden class="notice" style="margin-top:12px"><div id="wordpressInstallText">Preparing installation…</div><div style="height:5px;background:#0b1420;border-radius:9px;margin-top:9px;overflow:hidden"><div id="wordpressInstallBar" style="height:100%;width:0;background:var(--green);transition:width .2s"></div></div></div>
 </section>
 <div class="toolbar"><span class="tag" id="count">0 sites</span><span class="muted" id="runtimeStatus">Checking workspace…</span></div>
 <div class="stats" id="stats"><div class="card"><small>Total sites</small><strong id="statSites">—</strong></div><div class="card"><small>Running</small><strong id="statRunning">—</strong></div><div class="card"><small>PHP versions</small><strong id="statPhp">—</strong></div><div class="card"><small>Project storage</small><strong id="statSize">—</strong></div></div>
