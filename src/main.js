@@ -20,7 +20,7 @@ function createWindow() {
   win.loadFile(path.join(__dirname, '../renderer/index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
 }
-app.whenReady().then(createWindow);
+app.whenReady().then(() => { createWindow(); engine.restoreLastSession().catch(error => engine.log('Previous-session restore failed: ' + error.message)); });
 app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 app.on('before-quit', event => {
   if (isQuitting) return;
@@ -83,6 +83,8 @@ async function launchWordPressStudio() {
 
 ipcMain.handle('sites:list', () => engine.listSites());
 ipcMain.handle('sites:create', (_e, data) => engine.createSite(data || {}));
+ipcMain.handle('wordpress:create', (event, data) => engine.createWordPressSite(data || {}, progress => { if (!event.sender.isDestroyed()) event.sender.send('wordpress:progress', progress); }));
+ipcMain.handle('sites:wpAdmin', (_e, name) => engine.openWpAdmin(name));
 ipcMain.handle('sites:start', (_e, name) => engine.startSite(name));
 ipcMain.handle('sites:stop', (_e, name) => engine.stopSite(name));
 ipcMain.handle('sites:delete', (_e, name) => engine.deleteSite(name));
