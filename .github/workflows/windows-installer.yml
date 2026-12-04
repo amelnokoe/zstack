@@ -41,6 +41,9 @@ jobs:
       - name: Run engine tests
         run: npm test
 
+      - name: Run managed MySQL end-to-end test
+        run: npm run test:mysql-integration
+
       - name: Build NSIS installer
         run: npm run build:win
 
