@@ -24,8 +24,9 @@ env:
 
 jobs:
   build-windows-x64:
+    name: Build and publish Windows installer
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -38,11 +39,8 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Run engine tests
+      - name: Run engine and WordPress unit tests
         run: npm test
-
-      - name: Run managed MySQL end-to-end test
-        run: npm run test:mysql-integration
 
       - name: Build NSIS installer
         run: npm run build:win
@@ -66,3 +64,22 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  mysql-wordpress-integration:
+    name: Verify managed MySQL and native WordPress on Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run managed MySQL and native WordPress end-to-end test
+        timeout-minutes: 40
+        run: npm run test:mysql-integration
