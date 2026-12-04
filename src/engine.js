@@ -29,6 +29,7 @@ const MYSQL_SECRET = path.join(app.getPath('userData'), 'mysql-root.enc');
 const WP_CLI_ROOT = path.join(app.getPath('userData'), 'runtimes', 'wp-cli');
 const WP_CLI_VERSION = '3.0.1';
 const WORDPRESS_VERSION = '7.1.5';
+const WORDPRESS_CORE_ROOT = path.join(app.getPath('userData'), 'cache', 'wordpress-' + WORDPRESS_VERSION);
 const DB_FILE = path.join(DATA_ROOT, 'zstack.json');
 const HOSTS = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'drivers', 'etc', 'hosts');
 const VALID_PHP = new Set(['8.1', '8.2', '8.3']);
@@ -740,6 +741,21 @@ class Engine {
       return phar;
     } catch (error) { try { fs.rmSync(temp, { force: true }); } catch {} throw error; }
   }
+  async ensureWordPressCore(php, wpCli, onProgress = () => {}) {
+    if (fs.existsSync(path.join(WORDPRESS_CORE_ROOT, 'wp-settings.php')) && fs.existsSync(path.join(WORDPRESS_CORE_ROOT, 'wp-admin'))) return WORDPRESS_CORE_ROOT;
+    ensureDir(path.dirname(WORDPRESS_CORE_ROOT));
+    const staging = WORDPRESS_CORE_ROOT + '.download-' + Date.now();
+    ensureDir(staging);
+    try {
+      onProgress({ phase: 'wordpress-download', percent: 70, message: 'Downloading and verifying WordPress ' + WORDPRESS_VERSION + ' from WordPress.org…' });
+      await execFileAsync(php, [wpCli, 'core', 'download', '--version=' + WORDPRESS_VERSION, '--locale=en_US', '--path=' + staging, '--no-color'], { cwd: staging, windowsHide: true, timeout: 300000, maxBuffer: 8 * 1024 * 1024 });
+      if (!fs.existsSync(path.join(staging, 'wp-settings.php')) || !fs.existsSync(path.join(staging, 'wp-admin'))) throw new Error('The WordPress core archive did not contain the expected installation files.');
+      if (fs.existsSync(WORDPRESS_CORE_ROOT)) fs.rmSync(WORDPRESS_CORE_ROOT, { recursive: true, force: true });
+      fs.renameSync(staging, WORDPRESS_CORE_ROOT);
+      this.log('Cached verified WordPress ' + WORDPRESS_VERSION + ' core for future offline site creation.');
+      return WORDPRESS_CORE_ROOT;
+    } finally { try { if (fs.existsSync(staging)) fs.rmSync(staging, { recursive: true, force: true }); } catch {} }
+  }
   async createWordPressSite(options = {}, onProgress = () => {}) {
     const name = validName(options.name);
     const php = String(options.php || '8.3');
@@ -772,9 +788,9 @@ class Engine {
       const phpCli = path.join(phpRuntimeDir(php), 'php.exe');
       if (!fs.existsSync(phpCli)) throw new Error('PHP CLI executable is missing from the selected runtime.');
       const wpCli = await this.ensureWpCli(php, report);
+      const coreCache = await this.ensureWordPressCore(phpCli, wpCli, report);
+      copyDirectory(coreCache, sitePath);
       const runWp = async args => execFileAsync(phpCli, [wpCli, ...args, '--path=' + sitePath, '--no-color'], { cwd: sitePath, windowsHide: true, timeout: 300000, maxBuffer: 8 * 1024 * 1024 });
-      report('wordpress-download', 68, 'Downloading and verifying WordPress ' + WORDPRESS_VERSION + ' from WordPress.org…');
-      await runWp(['core', 'download', '--version=' + WORDPRESS_VERSION, '--locale=en_US']);
       report('wordpress-config', 82, 'Writing the WordPress database configuration…');
       await runWp(['config', 'create', '--dbname=' + credentials.database, '--dbuser=' + credentials.username, '--dbpass=' + credentials.password, '--dbhost=' + credentials.dbHost, '--dbprefix=wp_', '--skip-check']);
       report('wordpress-install', 90, 'Installing WordPress and creating the administrator account…');
