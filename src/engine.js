@@ -765,7 +765,7 @@ class Engine {
     const adminPassword = String(options.adminPassword || '');
     const title = String(options.title || options.name || name).trim();
     if (!/^[a-zA-Z0-9_.-]{1,60}$/.test(adminUser)) throw new Error('Choose a WordPress administrator username using letters, numbers, dots, underscores or hyphens.');
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(adminEmail)) throw new Error('Enter a valid WordPress administrator email address.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail)) throw new Error('Enter a valid WordPress administrator email address.');
     if (adminPassword.length < 12 || adminPassword.length > 128) throw new Error('Use a WordPress administrator password between 12 and 128 characters.');
     if (!title || title.length > 120) throw new Error('Enter a site title between 1 and 120 characters.');
     if (process.platform !== 'win32' || process.arch !== 'x64') throw new Error('Native WordPress provisioning currently supports Windows x64 only.');
