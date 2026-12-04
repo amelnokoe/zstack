@@ -49,9 +49,49 @@ const Engine = require('../src/engine');
       '--batch', '--skip-column-names', '--execute', 'SELECT DATABASE()'
     ], { windowsHide: true, timeout: 20000, maxBuffer: 1024 * 1024 });
     if (String(check.stdout).trim() !== 'zstack_ci') throw new Error('The dedicated WordPress database user could not connect to its database.');
-    await engine.stopMySQLRuntime();
-    if (engine.mysqlStatus().running) throw new Error('Managed MySQL did not stop cleanly.');
-    console.log('PASS: official MySQL download, checksum, extraction, initialization, encrypted root credential, local-only startup, WordPress database/user provisioning, user login and graceful shutdown.');
+    console.log('Provisioning a complete native WordPress site through ZStack…');
+    const firstSite = await engine.createWordPressSite({
+      name: 'zstack-ci-wordpress',
+      php: '8.3',
+      title: 'ZStack CI WordPress',
+      adminUser: 'ciadmin',
+      adminEmail: 'ci@example.test',
+      adminPassword: 'ZStack-CI-Strong-Password-2026!'
+    }, progress => { if (progress.phase === 'complete') console.log(progress.message); });
+    if (firstSite.type !== 'wordpress' || !firstSite.running || firstSite.dbType !== 'mysql') throw new Error('Native WordPress site was not installed and started.');
+    const firstPath = path.join(workspace, 'sites', 'zstack-ci-wordpress');
+    for (const required of ['wp-config.php', 'wp-load.php', 'wp-admin', 'wp-content']) if (!fs.existsSync(path.join(firstPath, required))) throw new Error('WordPress installation is missing ' + required + '.');
+    const wpCli = path.join(userData, 'runtimes', 'wp-cli', 'wp-cli-3.0.1.phar');
+    const php = path.join(userData, 'runtimes', 'php-8.3', 'php.exe');
+    const wp = async (sitePath, args) => execFileAsync(php, [wpCli, ...args, '--path=' + sitePath, '--no-color'], { cwd: sitePath, windowsHide: true, timeout: 60000, maxBuffer: 2 * 1024 * 1024 });
+    const installedCheck = await wp(firstPath, ['core', 'is-installed']);
+    if (installedCheck.code !== 0) throw new Error('WP-CLI did not confirm that WordPress is installed.');
+    const dbCheck = await wp(firstPath, ['option', 'get', 'siteurl']);
+    if (String(dbCheck.stdout).trim() !== 'https://zstack-ci-wordpress.local') throw new Error('WordPress database site URL is incorrect: ' + dbCheck.stdout);
+    console.log('Creating a second independent WordPress site…');
+    const secondSite = await engine.createWordPressSite({
+      name: 'zstack-ci-wordpress-two',
+      php: '8.3',
+      title: 'ZStack CI WordPress Two',
+      adminUser: 'ciadmin',
+      adminEmail: 'ci2@example.test',
+      adminPassword: 'ZStack-CI-Strong-Password-2026!'
+    });
+    if (firstSite.phpPort === secondSite.phpPort || firstSite.dbName === secondSite.dbName) throw new Error('Multiple WordPress sites shared a PHP port or database.');
+    await engine.stopSite('zstack-ci-wordpress');
+    if (engine.listSites().find(site => site.name === 'zstack-ci-wordpress').running) throw new Error('WordPress site did not stop.');
+    await engine.startSite('zstack-ci-wordpress', { openBrowser: false });
+    if (!engine.listSites().find(site => site.name === 'zstack-ci-wordpress').running) throw new Error('WordPress site did not restart.');
+    await engine.stopAll();
+    const restoredEngine = new Engine();
+    await restoredEngine.restoreLastSession();
+    const restored = restoredEngine.listSites();
+    if (!restored.find(site => site.name === 'zstack-ci-wordpress')?.running || !restored.find(site => site.name === 'zstack-ci-wordpress-two')?.running) throw new Error('Previously running WordPress sites were not restored after an application restart.');
+    await restoredEngine.stopSite('zstack-ci-wordpress');
+    await restoredEngine.stopSite('zstack-ci-wordpress-two');
+    await restoredEngine.stopAll();
+    if (restoredEngine.mysqlStatus().running) throw new Error('Managed MySQL did not stop cleanly.');
+    console.log('PASS: verified MySQL install and credentials; native WordPress download/config/install; WordPress DB connectivity; two independent sites; start/stop; persistent site registry and last-session restore; graceful service shutdown.');
   } finally {
     try { await engine.stopMySQLRuntime(); } catch {}
     Module._load = originalLoad;
