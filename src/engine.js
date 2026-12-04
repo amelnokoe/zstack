@@ -936,7 +936,7 @@ class Engine {
         previous.once('exit', () => { clearTimeout(timer); resolve(); });
         try { previous.kill(); } catch (error) { clearTimeout(timer); reject(error); }
       });
-      await Promise.all([waitForTcpPortClosed(HTTP_PORT), waitForTcpPortClosed(HTTPS_PORT)]);
+      await Promise.all(HTTP_ONLY ? [waitForTcpPortClosed(HTTP_PORT)] : [waitForTcpPortClosed(HTTP_PORT), waitForTcpPortClosed(HTTPS_PORT)]);
     }
     if (!fs.existsSync(CADDY)) throw new Error('Caddy runtime is missing. Add caddy.exe to the ZStack bin folder.');
     const proc = spawn(CADDY, ['run', '--config', CADDYFILE, '--adapter', 'caddyfile'], { cwd: DATA_ROOT, windowsHide: true });
