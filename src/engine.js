@@ -155,9 +155,12 @@ function buildCaddyfile(sites) {
   let out = '{\n  admin off\n  auto_https disable_redirects\n  http_port ' + HTTP_PORT + '\n  https_port ' + HTTPS_PORT + '\n}\n\n';
   out += ':' + HTTP_PORT + ' {\n';
   for (const s of sites) {
-    if (!HTTP_ONLY) {
-      const matcher = '@site_' + s.name.replace(/-/g, '_') + '_host';
-      out += `  ${matcher} host ${s.domain}\n  redir ${matcher} ${localSiteUrl(s.domain)}{uri} 308\n`;
+    const matcher = '@site_' + s.name.replace(/-/g, '_') + '_host';
+    out += `  ${matcher} host ${s.domain}\n`;
+    if (HTTP_ONLY) {
+      out += `  handle ${matcher} {\n    root * "${path.join(SITES_DIR, s.name).replace(/\\/g, '/')}"\n    php_fastcgi 127.0.0.1:${s.phpPort}\n    file_server\n  }\n`;
+    } else {
+      out += `  redir ${matcher} ${localSiteUrl(s.domain)}{uri} 308\n`;
     }
     out += `  redir /${s.name} /${s.name}/ 308\n`;
     out += `  handle_path /${s.name}/* {\n    root * "${path.join(SITES_DIR, s.name).replace(/\\/g, '/')}"\n    php_fastcgi 127.0.0.1:${s.phpPort}\n    file_server\n  }\n`;
