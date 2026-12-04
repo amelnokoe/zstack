@@ -83,6 +83,15 @@ function preparePhpRuntime(version) {
     ];
     fs.writeFileSync(ini, lines.join('\r\n'), 'utf8');
   }
+  if (fs.existsSync(ini)) {
+    let current = fs.readFileSync(ini, 'utf8');
+    let changed = false;
+    for (const name of ['mysqli', 'pdo_mysql']) {
+      const dll = path.join(runtimeDir, 'ext', 'php_' + name + '.dll');
+      if (fs.existsSync(dll) && !new RegExp('^\\s*extension\\s*=\\s*' + name + '\\s*$', 'mi').test(current)) { current += '\r\nextension=' + name; changed = true; }
+    }
+    if (changed) fs.writeFileSync(ini, current, 'utf8');
+  }
   return ini;
 }
 function getLanIp() {
@@ -247,7 +256,7 @@ class Engine {
         if (response.statusCode !== 200) { response.resume(); return reject(new Error(`Runtime download server returned HTTP ${response.statusCode}.`)); }
         const total = Number(response.headers['content-length'] || 0); if (total > maxBytes) { response.resume(); return reject(new Error('The runtime package is larger than the allowed download size.')); } let received = 0;
         const hash = crypto.createHash(algorithm);
-        const meter = new (require('stream').Transform)({ transform(chunk, enc, cb) { received += chunk.length; hash.update(chunk); onProgress({ phase: 'download', received, total, percent: total ? Math.min(99, Math.round(received / total * 100)) : null }); cb(null, chunk); } });
+        const meter = new (require('stream').Transform)({ transform(chunk, enc, cb) { received += chunk.length; if (received > maxBytes) return cb(new Error('Runtime package exceeded the configured download size limit.')); hash.update(chunk); onProgress({ phase: 'download', received, total, percent: total ? Math.min(99, Math.round(received / total * 100)) : null }); cb(null, chunk); } });
         pipeline(response, meter, fs.createWriteStream(destination)).then(() => {
           const actual = hash.digest('hex');
           if (actual.toLowerCase() !== expectedHash.toLowerCase()) return reject(new Error(`Runtime package checksum mismatch. Expected ${expectedHash}, received ${actual}. The package was rejected.`));
@@ -444,7 +453,7 @@ class Engine {
       fs.writeFileSync(optionFile, '[client]\r\nuser=root\r\npassword=' + password + '\r\nhost=127.0.0.1\r\nport=' + MYSQL_CATALOG.port + '\r\nprotocol=tcp\r\n', { mode: 0o600 });
       args.push('--defaults-extra-file=' + optionFile);
     } else {
-      args.push('--protocol=tcp', '--host=127.0.0.1', '--port=' + MYSQL_CATALOG.port, '--user=root');
+      args.push('--no-defaults', '--protocol=tcp', '--host=127.0.0.1', '--port=' + MYSQL_CATALOG.port, '--user=root');
     }
     args.push('--batch', '--skip-column-names');
     try {
@@ -484,6 +493,8 @@ class Engine {
     if (!status.initialized) throw new Error('MySQL data has not been initialized. Run the MySQL installation again.');
     if (this.mysqlProc && this.mysqlProc.exitCode === null) return { ...this.mysqlStatus(), alreadyRunning: true };
     const mysqld = path.join(MYSQL_RUNTIME_ROOT, 'bin', 'mysqld.exe');
+    const portServer = net.createServer();
+    await new Promise((resolve, reject) => { portServer.once('error', error => reject(new Error(error.code === 'EADDRINUSE' ? 'Port ' + MYSQL_CATALOG.port + ' is already in use. Stop the other database service before starting ZStack MySQL.' : error.message))); portServer.listen(MYSQL_CATALOG.port, '127.0.0.1', () => portServer.close(resolve)); });
     const proc = spawn(mysqld, ['--defaults-file=' + MYSQL_CONFIG, '--console'], { cwd: MYSQL_RUNTIME_ROOT, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     this.mysqlProc = proc;
     proc.once('error', error => { this.mysqlProc = null; this.log('MySQL failed to launch: ' + error.message); });
@@ -494,10 +505,11 @@ class Engine {
       await this.waitForMySQL();
       if (options.bootstrapPassword) {
         const password = options.bootstrapPassword;
-        await this.runMysqlCli("ALTER USER 'root'@'localhost' IDENTIFIED BY '" + password + "'; FLUSH PRIVILEGES;");
         if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows credential encryption is unavailable. MySQL root password was not saved.');
         const encrypted = safeStorage.encryptString(password);
         fs.writeFileSync(MYSQL_SECRET, encrypted.toString('base64'), { mode: 0o600 });
+        try { await this.runMysqlCli("ALTER USER 'root'@'localhost' IDENTIFIED BY '" + password + "'; FLUSH PRIVILEGES;"); }
+        catch (error) { try { fs.rmSync(MYSQL_SECRET, { force: true }); } catch {} throw error; }
       } else {
         await this.runMysqlCli('SELECT 1;', this.mysqlSecret());
       }
@@ -512,7 +524,14 @@ class Engine {
   async installMySQLRuntime(onProgress = () => {}) {
     if (process.platform !== 'win32' || process.arch !== 'x64') throw new Error('ZStack-managed MySQL currently supports 64-bit Windows only.');
     if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows credential encryption is unavailable. MySQL installation is blocked so ZStack does not store an unprotected administrator password.');
-    if (this.mysqlStatus().installed && this.mysqlStatus().initialized) return { ...this.mysqlStatus(), alreadyInstalled: true };
+    if (this.mysqlStatus().installed && this.mysqlStatus().initialized) {
+      if (!fs.existsSync(MYSQL_SECRET)) {
+        const recoveryPassword = crypto.randomBytes(32).toString('hex');
+        await this.startMySQLRuntime({ bootstrapPassword: recoveryPassword });
+        return { ...this.mysqlStatus(), recovered: true };
+      }
+      return { ...this.mysqlStatus(), alreadyInstalled: true };
+    }
     ensureDir(path.dirname(MYSQL_RUNTIME_ROOT));
     const staging = path.join(path.dirname(MYSQL_RUNTIME_ROOT), '.mysql-install-' + Date.now());
     const archive = path.join(os.tmpdir(), 'zstack-mysql-' + Date.now() + '.zip');
@@ -570,8 +589,12 @@ class Engine {
   async stopMySQLRuntime() {
     const proc = this.mysqlProc;
     if (!proc) return true;
-    try { proc.kill(); } catch {}
-    this.mysqlProc = null;
+    try { await this.runMysqlCli('SHUTDOWN;', this.mysqlSecret()); } catch {}
+    if (proc.exitCode === null) {
+      await Promise.race([new Promise(resolve => proc.once('exit', resolve)), new Promise(resolve => setTimeout(resolve, 12000))]);
+    }
+    if (proc.exitCode === null) { try { proc.kill(); } catch {} }
+    if (this.mysqlProc === proc) this.mysqlProc = null;
     this.log('Stopped ZStack-managed MySQL.');
     return true;
   }
