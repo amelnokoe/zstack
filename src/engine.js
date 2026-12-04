@@ -541,7 +541,15 @@ class Engine {
         try { await this.runMysqlCli("ALTER USER 'root'@'localhost' IDENTIFIED BY '" + password + "'; FLUSH PRIVILEGES;"); }
         catch (error) { try { fs.rmSync(MYSQL_SECRET, { force: true }); } catch {} throw error; }
       } else {
-        await this.runMysqlCli('SELECT 1;', this.mysqlSecret());
+        const password = this.mysqlSecret();
+        try { await this.runMysqlCli('SELECT 1;', password); }
+        catch (authError) {
+          try {
+            await this.runMysqlCli("ALTER USER 'root'@'localhost' IDENTIFIED BY '" + password + "'; FLUSH PRIVILEGES;");
+            await this.runMysqlCli('SELECT 1;', password);
+            this.log('Recovered MySQL administrator credentials after an interrupted first-run setup.');
+          } catch { throw authError; }
+        }
       }
       this.log('MySQL ' + MYSQL_CATALOG.version + ' is running on 127.0.0.1:' + MYSQL_CATALOG.port + '.');
       return this.mysqlStatus();
