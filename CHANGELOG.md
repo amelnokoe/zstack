@@ -3,7 +3,7 @@
 ## 1.11.0
 
 - Added native WordPress site provisioning inside ZStack; WordPress Studio is now an optional external development tool rather than a prerequisite.
-- Added managed environment provisioning for Caddy, selectable PHP 8.2/8.3 and ZStack-managed MySQL 8.4.
+- Added managed environment provisioning for Caddy 2.11.9, selectable PHP 8.2/8.3 and ZStack-managed MySQL 8.4.
 - Added verified WP-CLI 3.0.1 bootstrap and automatic WordPress 7.1.5 download, configuration and installation.
 - Added guided site details and WordPress administrator setup, generated local domains, per-site MySQL database/user provisioning and progress reporting.
 - Added WordPress Admin, database information, site folder, Open Site, Start and Stop actions.
