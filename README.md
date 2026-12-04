@@ -101,7 +101,7 @@ The installer is created in dist\ZStack-Setup-1.10.0-x64.exe.
 
 ## Release validation
 
-A successful GitHub Actions build confirms automated tests and packaging; it does not replace Windows acceptance testing. Test on Windows 10/11 x64:
+The Windows GitHub Actions workflow runs the smoke tests, installs and starts the managed MySQL runtime on a clean Windows runner, provisions a WordPress database/user, verifies a database login and shuts MySQL down before packaging. A successful workflow still does not replace end-user acceptance testing. Test on Windows 10/11 x64:
 
 - Install, launch, upgrade and uninstall the NSIS package.
 - Confirm the redesigned navigation, overview, project cards and responsive layout.
