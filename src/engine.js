@@ -20,6 +20,7 @@ const SITES_DIR = path.join(DATA_ROOT, 'sites');
 const CADDY_RUNTIME_DIR = path.join(app.getPath('userData'), 'runtimes', 'caddy');
 let CADDY = fs.existsSync(path.join(CADDY_RUNTIME_DIR, 'caddy.exe')) ? path.join(CADDY_RUNTIME_DIR, 'caddy.exe') : path.join(BIN, 'caddy.exe');
 const CADDYFILE = path.join(DATA_ROOT, 'Caddyfile');
+// SHA-256 is pinned from the maintained Chocolatey manifest for this exact official CDN archive; MD5 is published by MySQL.
 const MYSQL_CATALOG = { version: '8.4.13', url: 'https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13-winx64.zip', sha256: 'e9cd98b1d23f122987b1afca26ad942efec5891481103d48ae3cde237fa3ea54', md5: '7b94489d5524dea9b27097068bea25a8', port: 3307 };
 const MYSQL_RUNTIME_ROOT = path.join(app.getPath('userData'), 'runtimes', 'mysql-8.4.13');
 const MYSQL_DATA_ROOT = path.join(app.getPath('userData'), 'mysql-data');
