@@ -33,7 +33,7 @@ const WORDPRESS_CORE_ROOT = path.join(app.getPath('userData'), 'cache', 'wordpre
 const DB_FILE = path.join(DATA_ROOT, 'zstack.json');
 const HOSTS = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'drivers', 'etc', 'hosts');
 const VALID_PHP = new Set(['8.1', '8.2', '8.3']);
-const CADDY_CATALOG = { '2.11.7': { version: '2.11.7', url: 'https://github.com/caddyserver/caddy/releases/download/v2.11.7/caddy_2.11.7_windows_amd64.zip', sha512: 'c308154504e53755958ffc62d8a2657ab17eefd6dd25c45dbb2c3d93d29519971f77ca652f7d0f2bcb7f980b9ba3822478865e29969d0272d7613550a43152b1' } };
+const CADDY_CATALOG = { '2.11.9': { version: '2.11.9', url: 'https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_windows_amd64.zip', sha256: 'ad93112d335ee687100c4c9f11bced16ca590377976b7fe7883882b9e797e472' } };
 // Official PHP for Windows x64 NTS packages. SHA-256 values are pinned so ZStack
 // never installs a runtime whose contents do not match the reviewed release.
 const PHP_CATALOG = {
@@ -379,7 +379,7 @@ class Engine {
     }
   }
   async installCaddyRuntime(onProgress = () => {}) {
-    const pkg = CADDY_CATALOG['2.11.7'];
+    const pkg = CADDY_CATALOG['2.11.9'];
     if (process.platform !== 'win32') throw new Error('Caddy Runtime Manager currently installs Windows x64 only.');
     const target = CADDY_RUNTIME_DIR;
     if (fs.existsSync(path.join(target, 'caddy.exe'))) return { installed: true, version: pkg.version, alreadyInstalled: true };
@@ -390,8 +390,8 @@ class Engine {
     try {
       this.log(`Downloading official Caddy ${pkg.version} Windows x64 package.`);
       onProgress({ phase: 'download', percent: 0, message: `Downloading Caddy ${pkg.version}…` });
-      const result = await this.downloadVerified(pkg.url, archive, pkg.sha512, onProgress, 'sha512');
-      this.log(`Verified Caddy ${pkg.version} package SHA-512: ${result.sha512 || result.sha256}.`);
+      const result = await this.downloadVerified(pkg.url, archive, pkg.sha256, onProgress, 'sha256');
+      this.log(`Verified Caddy ${pkg.version} package SHA-256: ${result.sha256}.`);
       onProgress({ phase: 'verify', percent: 100, message: 'Caddy package checksum verified.' });
       const psQuote = value => `'${String(value).replace(/'/g, "''")}'`;
       onProgress({ phase: 'extract', percent: 0, message: 'Extracting Caddy…' });
@@ -425,7 +425,7 @@ class Engine {
       CADDY = path.join(target, 'caddy.exe');
       this.log(`Caddy ${pkg.version} installed successfully.`);
       onProgress({ phase: 'complete', percent: 100, message: `Caddy ${pkg.version} is ready.` });
-      return { installed: true, version: pkg.version, path: target, sha512: result.sha512 };
+      return { installed: true, version: pkg.version, path: target, sha256: result.sha256 };
     } catch (error) {
       this.log(`Caddy installation failed: ${error.message}`);
       throw error;
