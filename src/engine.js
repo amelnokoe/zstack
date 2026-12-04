@@ -424,6 +424,36 @@ class Engine {
     this.log(`Removed managed PHP ${major} runtime.`);
     return true;
   }
+  writeMySQLConfig() {
+    ensureDir(MYSQL_RUNTIME_ROOT);
+    ensureDir(MYSQL_DATA_ROOT);
+    const slash = value => value.replace(/\\/g, '/');
+    const config = [
+      '[mysqld]',
+      'basedir="' + slash(MYSQL_RUNTIME_ROOT) + '"',
+      'datadir="' + slash(MYSQL_DATA_ROOT) + '"',
+      'port=' + MYSQL_CATALOG.port,
+      'bind-address=127.0.0.1',
+      'mysqlx=0',
+      'character-set-server=utf8mb4',
+      'collation-server=utf8mb4_0900_ai_ci',
+      'max_allowed_packet=64M',
+      'log-error="' + slash(path.join(MYSQL_DATA_ROOT, 'zstack-mysql-error.log')) + '"',
+      ''
+    ].join('\r\n');
+    fs.writeFileSync(MYSQL_CONFIG, config, 'utf8');
+  }
+  async initializeMySQLData() {
+    this.writeMySQLConfig();
+    const marker = path.join(MYSQL_DATA_ROOT, 'auto.cnf');
+    if (fs.existsSync(marker)) return true;
+    const entries = fs.existsSync(MYSQL_DATA_ROOT) ? fs.readdirSync(MYSQL_DATA_ROOT) : [];
+    if (entries.length) throw new Error('The MySQL data directory contains files but is not fully initialized. ZStack preserved those files; do not delete them without a backup.');
+    const mysqld = path.join(MYSQL_RUNTIME_ROOT, 'bin', 'mysqld.exe');
+    await execFileAsync(mysqld, ['--defaults-file=' + MYSQL_CONFIG, '--initialize-insecure', '--console'], { windowsHide: true, timeout: 240000, maxBuffer: 4 * 1024 * 1024 });
+    if (!fs.existsSync(marker)) throw new Error('MySQL initialization finished without its data-directory marker. ZStack stopped before starting the server.');
+    return true;
+  }
   mysqlStatus() {
     const mysqld = path.join(MYSQL_RUNTIME_ROOT, 'bin', 'mysqld.exe');
     const mysql = path.join(MYSQL_RUNTIME_ROOT, 'bin', 'mysql.exe');
@@ -531,7 +561,7 @@ class Engine {
     const sqlName = quoteIdentifier(name);
     const sqlUser = "'" + user + "'@'127.0.0.1'";
     const sqlPassword = "'" + password + "'";
-    await this.runMysqlCli('CREATE DATABASE ' + sqlName + ' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; CREATE USER ' + sqlUser + ' IDENTIFIED BY ' + sqlPassword + '; GRANT ALL PRIVILEGES ON ' + sqlName + '.* TO ' + sqlUser + '; FLUSH PRIVILEGES;', this.mysqlSecret());
+    await this.runMysqlCli('CREATE DATABASE IF NOT EXISTS ' + sqlName + ' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; CREATE USER IF NOT EXISTS ' + sqlUser + ' IDENTIFIED BY ' + sqlPassword + '; ALTER USER ' + sqlUser + ' IDENTIFIED BY ' + sqlPassword + '; GRANT ALL PRIVILEGES ON ' + sqlName + '.* TO ' + sqlUser + '; FLUSH PRIVILEGES;', this.mysqlSecret());
     this.log('Created a dedicated MySQL database and least-scope user for WordPress: ' + name + '.');
     return { database: name, username: user, password, host: '127.0.0.1', port: MYSQL_CATALOG.port, dbHost: '127.0.0.1:' + MYSQL_CATALOG.port };
   }
@@ -547,6 +577,12 @@ class Engine {
         return { ...this.mysqlStatus(), recovered: true };
       }
       return { ...this.mysqlStatus(), alreadyInstalled: true };
+    }
+    if (this.mysqlStatus().installed && !this.mysqlStatus().initialized) {
+      await this.initializeMySQLData();
+      const resumePassword = crypto.randomBytes(32).toString('hex');
+      await this.startMySQLRuntime({ bootstrapPassword: resumePassword });
+      return { ...this.mysqlStatus(), recovered: true };
     }
     ensureDir(path.dirname(MYSQL_RUNTIME_ROOT));
     const staging = path.join(path.dirname(MYSQL_RUNTIME_ROOT), '.mysql-install-' + Date.now());
@@ -567,28 +603,10 @@ class Engine {
       report('validate', 0, 'Validating MySQL server version…');
       const check = await execFileAsync(candidate, ['--version'], { windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024 });
       if (!String(check.stdout || check.stderr).includes(MYSQL_CATALOG.version)) throw new Error('MySQL executable version validation failed. Expected ' + MYSQL_CATALOG.version + '.');
-      if (fs.existsSync(MYSQL_RUNTIME_ROOT)) throw new Error('A MySQL runtime folder already exists. Preserve it and use Runtime Manager recovery rather than overwrite it.');
+      if (fs.existsSync(MYSQL_RUNTIME_ROOT)) fs.rmSync(MYSQL_RUNTIME_ROOT, { recursive: true, force: true });
       fs.renameSync(extracted, MYSQL_RUNTIME_ROOT);
-      ensureDir(MYSQL_DATA_ROOT);
-      const slash = value => value.replace(/\\/g, '/');
-      const config = [
-        '[mysqld]',
-        'basedir=' + slash(MYSQL_RUNTIME_ROOT),
-        'datadir=' + slash(MYSQL_DATA_ROOT),
-        'port=' + MYSQL_CATALOG.port,
-        'bind-address=127.0.0.1',
-        'mysqlx=0',
-        'character-set-server=utf8mb4',
-        'collation-server=utf8mb4_0900_ai_ci',
-        'max_allowed_packet=64M',
-        'log-error=' + slash(path.join(MYSQL_DATA_ROOT, 'zstack-mysql-error.log')),
-        ''
-      ].join('\r\n');
-      fs.writeFileSync(MYSQL_CONFIG, config, 'utf8');
-      if (!fs.existsSync(path.join(MYSQL_DATA_ROOT, 'auto.cnf'))) {
-        report('initialize', 0, 'Initializing the private MySQL data directory…');
-        await execFileAsync(candidate, ['--defaults-file=' + MYSQL_CONFIG, '--initialize-insecure', '--console'], { windowsHide: true, timeout: 240000, maxBuffer: 4 * 1024 * 1024 });
-      }
+      report('initialize', 0, 'Initializing the private MySQL data directory…');
+      await this.initializeMySQLData();
       const password = crypto.randomBytes(32).toString('hex');
       report('start', 0, 'Starting MySQL and securing the administrator account…');
       await this.startMySQLRuntime({ bootstrapPassword: password });
