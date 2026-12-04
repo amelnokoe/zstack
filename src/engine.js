@@ -151,7 +151,7 @@ function validateArchiveListing(entries, verboseLines = []) {
 }
 
 function buildCaddyfile(sites) {
-  let out = '{\n  admin off\n  auto_https disable_redirects\n}\n\n';
+  let out = '{\n  admin off\n  auto_https disable_redirects\n  http_port ' + HTTP_PORT + '\n  https_port ' + HTTPS_PORT + '\n}\n\n';
   out += ':' + HTTP_PORT + ' {\n';
   for (const s of sites) {
     const matcher = '@site_' + s.name.replace(/-/g, '_') + '_host';
