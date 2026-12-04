@@ -46,6 +46,23 @@ const HTTP_PORT = Number.parseInt(process.env.ZSTACK_HTTP_PORT || '80', 10);
 const HTTPS_PORT = Number.parseInt(process.env.ZSTACK_HTTPS_PORT || '443', 10);
 if (!Number.isInteger(HTTP_PORT) || HTTP_PORT < 1 || HTTP_PORT > 65535 || !Number.isInteger(HTTPS_PORT) || HTTPS_PORT < 1 || HTTPS_PORT > 65535) throw new Error('ZStack HTTP/HTTPS port configuration is invalid.');
 function localSiteUrl(domain) { return 'https://' + domain + (HTTPS_PORT === 443 ? '' : ':' + HTTPS_PORT); }
+async function waitForTcpPort(port, timeoutMs = 15000, isAlive = () => true) {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    if (!isAlive()) throw new Error('The service process exited before port ' + port + ' became ready.');
+    const ready = await new Promise(resolve => {
+      let settled = false;
+      const finish = value => { if (settled) return; settled = true; try { socket.destroy(); } catch {} resolve(value); };
+      const socket = net.createConnection({ host: '127.0.0.1', port });
+      socket.once('connect', () => finish(true));
+      socket.once('error', () => finish(false));
+      socket.setTimeout(500, () => finish(false));
+    });
+    if (ready) return true;
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  throw new Error('Timed out waiting for local service port ' + port + ' to become ready.');
+}
 
 function ensureDir(p) { fs.mkdirSync(p, { recursive: true }); }
 function validName(value) {
@@ -898,16 +915,9 @@ class Engine {
     proc.once('exit', (code, signal) => { if (this.caddyProc === proc) this.caddyProc = null; this.caddyReady = false; if (code && code !== 0) this.log(`Caddy exited (code ${code}, signal ${signal || 'none'}).`); });
     proc.stdout?.on('data', d => this.log(`[Caddy] ${d.toString().trim()}`));
     proc.stderr?.on('data', d => this.log(`[Caddy] ${d.toString().trim()}`));
-    await new Promise((resolve, reject) => {
-      let settled = false;
-      const finish = (error) => { if (settled) return; settled = true; clearTimeout(timer); error ? reject(error) : resolve(); };
-      const timer = setTimeout(() => {
-        if (proc.exitCode !== null || proc.signalCode !== null) return finish(new Error('Caddy stopped during startup. Check whether another service is using ports 80 or 443.'));
-        finish();
-      }, 1200);
-      proc.once('error', e => finish(new Error(`Caddy could not start: ${e.message}`)));
-      proc.once('exit', (code, signal) => finish(new Error(`Caddy exited during startup (code ${code}, signal ${signal || 'none'}). Check ports 80/443 and the Caddy log.`)));
-    });
+    proc.once('error', e => { this.caddyReady = false; this.log('Caddy could not start: ' + e.message); });
+    await waitForTcpPort(HTTP_PORT, 15000, () => proc.exitCode === null && proc.signalCode === null);
+    await waitForTcpPort(HTTPS_PORT, 15000, () => proc.exitCode === null && proc.signalCode === null);
     this.caddyReady = true;
     return true;
   }
@@ -927,8 +937,8 @@ class Engine {
     proc.stdout?.on('data', d => this.log(`[PHP ${name}] ${d.toString().trim()}`));
     proc.stderr?.on('data', d => this.log(`[PHP ${name}] ${d.toString().trim()}`));
     this.phpProcs.set(name, proc);
-    await new Promise(r => setTimeout(r, 350));
-    if (proc.exitCode !== null) { this.phpProcs.delete(name); throw new Error(`PHP runtime for ${name} stopped during startup. Check its PHP configuration and logs.`); }
+    try { await waitForTcpPort(site.phpPort, 10000, () => proc.exitCode === null && proc.signalCode === null); }
+    catch (error) { this.phpProcs.delete(name); try { proc.kill(); } catch {} throw new Error('PHP runtime for ' + name + ' did not become ready: ' + error.message); }
     const current = loadDB(); const currentSite = current.sites.find(item => item.name === name); if (currentSite) { currentSite.autoStart = true; saveDB(current); }
     if (options.openBrowser !== false) shell.openExternal(`https://${site.domain}`);
     this.log(`Started site ${name} on PHP ${site.php}.`);
