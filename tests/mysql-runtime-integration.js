@@ -45,7 +45,7 @@ const Engine = require('../src/engine');
     const client = path.join(userData, 'runtimes', 'mysql-8.4.13', 'bin', 'mysql.exe');
     const check = await execFileAsync(client, [
       '--no-defaults', '--protocol=tcp', '--host=127.0.0.1', '--port=3307',
-      '--user=' + credentials.username, '--password=' + credentials.password,
+      '--user=' + credentials.username, '--password=' + credentials.password, '--get-server-public-key',
       '--batch', '--skip-column-names', '--execute', 'SELECT DATABASE()'
     ], { windowsHide: true, timeout: 20000, maxBuffer: 1024 * 1024 });
     if (String(check.stdout).trim() !== 'zstack_ci') throw new Error('The dedicated WordPress database user could not connect to its database.');
