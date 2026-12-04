@@ -401,12 +401,13 @@ class Engine {
         if (depth > 8) return;
         for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
           const full = path.join(folder, entry.name);
-          if (entry.isDirectory()) walkCaddy(full, depth + 1);
-          else if (entry.isFile()) discoveredFiles.push(full);
+          let stat; try { stat = fs.statSync(full); } catch { continue; }
+          if (stat.isDirectory()) walkCaddy(full, depth + 1);
+          else if (stat.isFile()) discoveredFiles.push(full);
         }
       };
       walkCaddy(staging);
-      const discovered = discoveredFiles.find(file => /^caddy(?:\.exe)?$/i.test(path.basename(file)))
+      const discovered = discoveredFiles.find(file => /^caddy(?:[-_].*)?(?:\.exe)?$/i.test(path.basename(file)))
         || discoveredFiles.find(file => /caddy.*\.exe$/i.test(path.basename(file)))
         || (discoveredFiles.filter(file => /\.exe$/i.test(file)).length === 1 ? discoveredFiles.find(file => /\.exe$/i.test(file)) : null);
       if (!discovered) throw new Error('The verified Caddy archive did not contain a recognizable Windows executable. Extracted entries: ' + fs.readdirSync(staging).join(', ') + '. Files: ' + discoveredFiles.map(file => path.relative(staging, file)).slice(0, 30).join(', '));
