@@ -20,7 +20,7 @@ const SITES_DIR = path.join(DATA_ROOT, 'sites');
 const CADDY_RUNTIME_DIR = path.join(app.getPath('userData'), 'runtimes', 'caddy');
 let CADDY = fs.existsSync(path.join(CADDY_RUNTIME_DIR, 'caddy.exe')) ? path.join(CADDY_RUNTIME_DIR, 'caddy.exe') : path.join(BIN, 'caddy.exe');
 const CADDYFILE = path.join(DATA_ROOT, 'Caddyfile');
-const MYSQL_CATALOG = { version: '8.4.13', url: 'https://dev.mysql.com/get/Downloads/MySQL-8.4/mysql-8.4.13-winx64.zip', md5: '7b94489d5524dea9b27097068bea25a8', port: 3307 };
+const MYSQL_CATALOG = { version: '8.4.13', url: 'https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13-winx64.zip', sha256: 'e9cd98b1d23f122987b1afca26ad942efec5891481103d48ae3cde237fa3ea54', md5: '7b94489d5524dea9b27097068bea25a8', port: 3307 };
 const MYSQL_RUNTIME_ROOT = path.join(app.getPath('userData'), 'runtimes', 'mysql-8.4.13');
 const MYSQL_DATA_ROOT = path.join(app.getPath('userData'), 'mysql-data');
 const MYSQL_CONFIG = path.join(MYSQL_RUNTIME_ROOT, 'my.ini');
@@ -244,7 +244,7 @@ class Engine {
   runtimeCatalog() {
     return { php: Object.entries(PHP_CATALOG).map(([major, item]) => ({ major, version: item.version, channel: item.channel, installed: fs.existsSync(phpExe(major)), path: path.dirname(phpExe(major)), managed: fs.existsSync(path.join(PHP_RUNTIME_ROOT, `php-${major}`)) })), caddy: Object.values(CADDY_CATALOG).map(item => ({ version: item.version, installed: fs.existsSync(path.join(CADDY_RUNTIME_DIR, 'caddy.exe')) || fs.existsSync(path.join(BIN, 'caddy.exe')), managed: fs.existsSync(path.join(CADDY_RUNTIME_DIR, 'caddy.exe')) })), mysql: this.mysqlStatus() };
   }
-  async downloadVerified(url, destination, expectedHash, onProgress = () => {}, algorithm = 'sha256', maxBytes = 200 * 1024 * 1024, timeoutMs = 120000) {
+  async downloadVerified(url, destination, expectedHash, onProgress = () => {}, algorithm = 'sha256', maxBytes = 200 * 1024 * 1024, timeoutMs = 120000, secondaryChecksum = null) {
     const request = (target, redirects = 0) => new Promise((resolve, reject) => {
       if (redirects > 5) return reject(new Error('Too many redirects while downloading a runtime.'));
       if (!String(target).startsWith('https://')) return reject(new Error('The runtime download redirected to a non-HTTPS address. Download rejected.'));
@@ -256,11 +256,14 @@ class Engine {
         if (response.statusCode !== 200) { response.resume(); return reject(new Error(`Runtime download server returned HTTP ${response.statusCode}.`)); }
         const total = Number(response.headers['content-length'] || 0); if (total > maxBytes) { response.resume(); return reject(new Error('The runtime package is larger than the allowed download size.')); } let received = 0;
         const hash = crypto.createHash(algorithm);
-        const meter = new (require('stream').Transform)({ transform(chunk, enc, cb) { received += chunk.length; if (received > maxBytes) return cb(new Error('Runtime package exceeded the configured download size limit.')); hash.update(chunk); onProgress({ phase: 'download', received, total, percent: total ? Math.min(99, Math.round(received / total * 100)) : null }); cb(null, chunk); } });
+        const secondaryHash = secondaryChecksum ? crypto.createHash(secondaryChecksum.algorithm) : null;
+        const meter = new (require('stream').Transform)({ transform(chunk, enc, cb) { received += chunk.length; if (received > maxBytes) return cb(new Error('Runtime package exceeded the configured download size limit.')); hash.update(chunk); if (secondaryHash) secondaryHash.update(chunk); onProgress({ phase: 'download', received, total, percent: total ? Math.min(99, Math.round(received / total * 100)) : null }); cb(null, chunk); } });
         pipeline(response, meter, fs.createWriteStream(destination)).then(() => {
           const actual = hash.digest('hex');
           if (actual.toLowerCase() !== expectedHash.toLowerCase()) return reject(new Error(`Runtime package checksum mismatch. Expected ${expectedHash}, received ${actual}. The package was rejected.`));
-          resolve({ bytes: received, [algorithm]: actual, sha256: algorithm === 'sha256' ? actual : undefined });
+          const secondaryActual = secondaryHash ? secondaryHash.digest('hex') : undefined;
+          if (secondaryChecksum && secondaryActual.toLowerCase() !== secondaryChecksum.hash.toLowerCase()) return reject(new Error(`Runtime secondary checksum mismatch. Expected ${secondaryChecksum.hash}, received ${secondaryActual}. The package was rejected.`));
+          resolve({ bytes: received, [algorithm]: actual, sha256: algorithm === 'sha256' ? actual : undefined, ...(secondaryChecksum ? { [secondaryChecksum.algorithm]: secondaryActual } : {}) });
         }).catch(reject);
       });
       req.setTimeout(timeoutMs, () => req.destroy(new Error('Runtime download timed out. Check your internet connection and retry.')));
@@ -600,8 +603,8 @@ class Engine {
     try {
       this.log('Downloading official MySQL Community Server ' + MYSQL_CATALOG.version + ' for Windows x64.');
       report('download', 0, 'Downloading MySQL Community Server ' + MYSQL_CATALOG.version + '…');
-      const result = await this.downloadVerified(MYSQL_CATALOG.url, archive, MYSQL_CATALOG.md5, p => report('download', p.percent, 'Downloading MySQL…'), 'md5', 400 * 1024 * 1024, 900000);
-      this.log('Verified MySQL package against the official MySQL download-page MD5 checksum: ' + result.md5 + '.');
+      const result = await this.downloadVerified(MYSQL_CATALOG.url, archive, MYSQL_CATALOG.sha256, p => report('download', p.percent, 'Downloading MySQL…'), 'sha256', 400 * 1024 * 1024, 900000, { algorithm: 'md5', hash: MYSQL_CATALOG.md5 });
+      this.log('Verified MySQL package against SHA-256 and official MySQL MD5 checksums: ' + result.sha256 + ' / ' + result.md5 + '.');
       report('extract', 0, 'Extracting MySQL Server…');
       const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
       await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', 'Expand-Archive -LiteralPath ' + quote(archive) + ' -DestinationPath ' + quote(staging) + ' -Force'], { windowsHide: true, timeout: 600000, maxBuffer: 10 * 1024 * 1024 });
