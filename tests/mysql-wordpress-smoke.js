@@ -10,7 +10,7 @@ const main = read('src/main.js');
 const preload = read('src/preload.js');
 const html = read('renderer/index.html');
 const workflow = read('.github/workflows/windows-installer.yml');
-const rendererScript = (html.match(/<script>([\\s\\S]*?)<\\/script>/) || [])[1];
+const rendererScript = (html.match(/<script>([\s\S]*?)<\/script>/) || [])[1];
 new vm.Script(engine, { filename: 'src/engine.js' });
 new vm.Script(main, { filename: 'src/main.js' });
 new vm.Script(preload, { filename: 'src/preload.js' });
