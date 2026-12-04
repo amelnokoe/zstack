@@ -3,7 +3,7 @@ name: Build ZStack Windows Installer
 on:
   workflow_dispatch:
   push:
-    branches: [main, zstack-branding-v1.7, zstack-v1.8.0, zstack-v1.9.0, zstack-v1.9.1-ui-fixes, zstack-v1.10.0-mysql-wordpress-studio]
+    branches: [main, zstack-branding-v1.7, zstack-v1.8.0, zstack-v1.9.0, zstack-v1.9.1-ui-fixes, zstack-v1.10.0-mysql-wordpress-studio, zstack-v1.11.0-native-wordpress-workspace]
     paths:
       - 'src/**'
       - 'renderer/**'
@@ -25,7 +25,7 @@ env:
 jobs:
   build-windows-x64:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
