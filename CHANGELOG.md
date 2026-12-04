@@ -6,7 +6,8 @@
 - Added local-only MySQL service lifecycle on 127.0.0.1:3307, separate persistent data storage, encrypted administrator credential storage and dedicated WordPress database/user provisioning.
 - Enabled PHP mysqli and pdo_mysql extensions when present in the selected PHP runtime.
 - Integrated the official WordPress Studio app into Add-ons with detection, official download-page access and launch support for desktop, Store and CLI installations.
-- Added smoke tests for MySQL runtime metadata, secure credential handling, WordPress Studio integration and database provisioning.
+- Added smoke tests for MySQL runtime metadata, secure credential handling and WordPress Studio integration.
+- Added a Windows end-to-end MySQL test covering the official download, initialization, encrypted credential storage, database/user creation, client login and graceful shutdown.
 - Preserved the 1.9.1 workspace navigation, project import, runtime setup and local-first workflow.
 
 ## 1.9.1
