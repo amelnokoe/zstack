@@ -26,5 +26,12 @@ contextBridge.exposeInMainWorld('zstack', Object.freeze({
   installRuntime: version => ipcRenderer.invoke('runtime:install', version),
   removeRuntime: version => ipcRenderer.invoke('runtime:remove', version),
   onRuntimeProgress: callback => { const listener = (_event, data) => callback(data); ipcRenderer.on('runtime:progress', listener); return () => ipcRenderer.removeListener('runtime:progress', listener); },
+  mysqlStatus: () => ipcRenderer.invoke('mysql:status'),
+  installMySQL: () => ipcRenderer.invoke('mysql:install'),
+  startMySQL: () => ipcRenderer.invoke('mysql:start'),
+  stopMySQL: () => ipcRenderer.invoke('mysql:stop'),
+  wordpressStatus: () => ipcRenderer.invoke('wordpress:status'),
+  installWordPressStudio: () => ipcRenderer.invoke('wordpress:install'),
+  launchWordPressStudio: () => ipcRenderer.invoke('wordpress:launch'),
   copy: value => ipcRenderer.invoke('app:copy', value),
 }));
