@@ -42,7 +42,6 @@ const Engine = require('../src/engine');
     const encryptedSecret = fs.readFileSync(secretPath, 'utf8');
     if (encryptedSecret.includes(engine.mysqlSecret())) throw new Error('MySQL administrator credential appears in plaintext.');
     const credentials = await engine.createWordPressDatabase('zstack_ci');
-    const mysql = path.join(path.dirname(engine.mysqlSecret && secretPath), 'unused');
     const client = path.join(userData, 'runtimes', 'mysql-8.4.13', 'bin', 'mysql.exe');
     const check = await execFileAsync(client, [
       '--no-defaults', '--protocol=tcp', '--host=127.0.0.1', '--port=3307',
