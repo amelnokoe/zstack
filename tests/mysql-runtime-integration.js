@@ -2,6 +2,7 @@
 const Module = require('module');
 process.env.ZSTACK_HTTP_PORT = '18080';
 process.env.ZSTACK_HTTPS_PORT = '18443';
+process.env.CADDY_SKIP_INSTALL_TRUST = '1';
 const fs = require('fs');
 const https = require('https');
 const os = require('os');
