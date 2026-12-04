@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const pkg = JSON.parse(read('package.json'));
@@ -9,6 +10,12 @@ const main = read('src/main.js');
 const preload = read('src/preload.js');
 const html = read('renderer/index.html');
 const workflow = read('.github/workflows/windows-installer.yml');
+const rendererScript = (html.match(/<script>([\\s\\S]*?)<\\/script>/) || [])[1];
+new vm.Script(engine, { filename: 'src/engine.js' });
+new vm.Script(main, { filename: 'src/main.js' });
+new vm.Script(preload, { filename: 'src/preload.js' });
+if (!rendererScript) throw new Error('Renderer script block was not found.');
+new vm.Script(rendererScript, { filename: 'renderer/index.html inline script' });
 const checks = [
   [pkg.version === '1.10.0', 'package version is 1.10.0'],
   [engine.includes("version: '8.4.13'") && engine.includes("mysql-8.4.13-winx64.zip"), 'MySQL Community Server LTS package is pinned'],
