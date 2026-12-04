@@ -10,7 +10,8 @@
     "dev": "electron .",
     "build:win": "node scripts/build-icon.js && electron-builder --win --x64 --publish never",
     "build": "npm run build:win",
-    "test": "node tests/engine-smoke.js && node tests/branding-smoke.js && node tests/mysql-wordpress-smoke.js"
+    "test": "node tests/engine-smoke.js && node tests/branding-smoke.js && node tests/mysql-wordpress-smoke.js",
+    "test:mysql-integration": "node tests/mysql-runtime-integration.js"
   },
   "devDependencies": {
     "electron": "^45.5.0",
