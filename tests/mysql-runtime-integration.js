@@ -1,6 +1,9 @@
 'use strict';
 const Module = require('module');
+process.env.ZSTACK_HTTP_PORT = '18080';
+process.env.ZSTACK_HTTPS_PORT = '18443';
 const fs = require('fs');
+const https = require('https');
 const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
@@ -66,7 +69,17 @@ const Engine = require('../src/engine');
     const wp = async (sitePath, args) => execFileAsync(php, [wpCli, ...args, '--path=' + sitePath, '--no-color'], { cwd: sitePath, windowsHide: true, timeout: 60000, maxBuffer: 2 * 1024 * 1024 });
     await wp(firstPath, ['core', 'is-installed']);
     const dbCheck = await wp(firstPath, ['option', 'get', 'siteurl']);
-    if (String(dbCheck.stdout).trim() !== 'https://zstack-ci-wordpress.local') throw new Error('WordPress database site URL is incorrect: ' + dbCheck.stdout);
+    if (String(dbCheck.stdout).trim() !== 'https://zstack-ci-wordpress.local:18443') throw new Error('WordPress database site URL is incorrect: ' + dbCheck.stdout);
+    const requestLocal = (domain, requestPath) => new Promise((resolve, reject) => {
+      const req = https.get({ hostname: '127.0.0.1', port: 18443, path: requestPath, servername: domain, rejectUnauthorized: false, headers: { Host: domain } }, response => { response.resume(); resolve(response.statusCode); });
+      req.setTimeout(15000, () => req.destroy(new Error('Timed out requesting ' + requestPath)));
+      req.on('error', reject);
+    });
+    const homeStatus = await requestLocal(firstSite.domain, '/');
+    if (homeStatus !== 200) throw new Error('The local WordPress homepage did not respond successfully. HTTP ' + homeStatus);
+    const adminStatus = await requestLocal(firstSite.domain, '/wp-admin/');
+    if (![200, 302].includes(adminStatus)) throw new Error('WP Admin did not respond successfully. HTTP ' + adminStatus);
+    console.log('PASS: Caddy serves the WordPress homepage and WP Admin over local HTTPS.');
     console.log('Creating a second independent WordPress site…');
     const secondSite = await engine.createWordPressSite({
       name: 'zstack-ci-wordpress-two',
