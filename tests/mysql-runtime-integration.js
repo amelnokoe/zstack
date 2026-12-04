@@ -60,7 +60,7 @@ const Engine = require('../src/engine');
       adminUser: 'ciadmin',
       adminEmail: 'ci@example.test',
       adminPassword: 'ZStack-CI-Strong-Password-2026!'
-    }, progress => { if (progress.phase === 'complete') console.log(progress.message); });
+    }, progress => { console.log('[WordPress ' + (progress.percent ?? '') + '%] ' + (progress.message || progress.phase)); });
     if (firstSite.type !== 'wordpress' || !firstSite.running || firstSite.dbType !== 'mysql') throw new Error('Native WordPress site was not installed and started.');
     const firstPath = path.join(workspace, 'sites', 'zstack-ci-wordpress');
     for (const required of ['wp-config.php', 'wp-load.php', 'wp-admin', 'wp-content']) if (!fs.existsSync(path.join(firstPath, required))) throw new Error('WordPress installation is missing ' + required + '.');
@@ -95,7 +95,8 @@ const Engine = require('../src/engine');
     await engine.startSite('zstack-ci-wordpress', { openBrowser: false });
     if (!engine.listSites().find(site => site.name === 'zstack-ci-wordpress').running) throw new Error('WordPress site did not restart.');
     await engine.stopAll();
-    const restoredEngine = new Engine();
+    console.log('Testing last-session restore…');
+    restoredEngine = new Engine();
     await restoredEngine.restoreLastSession();
     const restored = restoredEngine.listSites();
     if (!restored.find(site => site.name === 'zstack-ci-wordpress')?.running || !restored.find(site => site.name === 'zstack-ci-wordpress-two')?.running) throw new Error('Previously running WordPress sites were not restored after an application restart.');
