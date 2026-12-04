@@ -3,6 +3,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('zstack', Object.freeze({
   list: () => ipcRenderer.invoke('sites:list'),
   create: data => ipcRenderer.invoke('sites:create', data),
+  createWordPress: (data) => ipcRenderer.invoke('wordpress:create', data),
+  wpAdmin: name => ipcRenderer.invoke('sites:wpAdmin', name),
+  onWordPressProgress: callback => { const listener = (_event, data) => callback(data); ipcRenderer.on('wordpress:progress', listener); return () => ipcRenderer.removeListener('wordpress:progress', listener); },
   start: name => ipcRenderer.invoke('sites:start', name),
   stop: name => ipcRenderer.invoke('sites:stop', name),
   del: name => ipcRenderer.invoke('sites:delete', name),
