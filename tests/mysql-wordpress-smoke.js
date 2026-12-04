@@ -1,0 +1,31 @@
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const pkg = JSON.parse(read('package.json'));
+const engine = read('src/engine.js');
+const main = read('src/main.js');
+const preload = read('src/preload.js');
+const html = read('renderer/index.html');
+const workflow = read('.github/workflows/windows-installer.yml');
+const checks = [
+  [pkg.version === '1.10.0', 'package version is 1.10.0'],
+  [engine.includes("version: '8.4.13'") && engine.includes("mysql-8.4.13-winx64.zip"), 'MySQL Community Server LTS package is pinned'],
+  [engine.includes("md5: '7b94489d5524dea9b27097068bea25a8'") && engine.includes("this.downloadVerified(MYSQL_CATALOG.url"), 'MySQL archive is checked against the official download-page checksum'],
+  [engine.includes('installMySQLRuntime') && engine.includes('startMySQLRuntime') && engine.includes('stopMySQLRuntime'), 'managed MySQL install/start/stop lifecycle exists'],
+  [engine.includes("bind-address=127.0.0.1") && engine.includes("port=' + MYSQL_CATALOG.port"), 'MySQL is bound to loopback on its dedicated port'],
+  [engine.includes('safeStorage.encryptString') && engine.includes('safeStorage.decryptString'), 'MySQL administrator password is protected with Electron safeStorage'],
+  [engine.includes("'mysqli'") && engine.includes("'pdo_mysql'"), 'PHP MySQL extensions are enabled when available'],
+  [main.includes('wordpressStudioStatus') && main.includes('launchWordPressStudio'), 'WordPress Studio app detection and launch are implemented'],
+  [main.includes('https://wordpress.studio/app/'), 'WordPress Studio install action opens the official download page'],
+  [preload.includes("ipcRenderer.invoke('mysql:install')") && preload.includes("ipcRenderer.invoke('mysql:start')") && preload.includes("ipcRenderer.invoke('mysql:stop')"), 'MySQL controls use the isolated preload bridge'],
+  [preload.includes("ipcRenderer.invoke('wordpress:status')") && preload.includes("ipcRenderer.invoke('wordpress:launch')"), 'WordPress Studio uses the isolated preload bridge'],
+  [html.includes('id="mysqlRuntimeRow"') && html.includes('function installMySQL()'), 'MySQL is exposed in Runtime Manager'],
+  [html.includes('id="wordPressStudio"') && html.includes('function detectWordPressStudio()') && html.includes('function launchWordPressStudio()'), 'WordPress Studio is integrated into Add-ons'],
+  [html.includes('Studio uses SQLite by default'), 'UI explains WordPress Studio database compatibility'],
+  [workflow.includes('zstack-v1.10.0-mysql-wordpress-studio'), 'Windows installer workflow runs for the feature branch']
+];
+const failed = checks.filter(([ok]) => !ok);
+for (const [ok, label] of checks) console.log((ok ? 'PASS: ' : 'FAIL: ') + label);
+if (failed.length) process.exit(1);
