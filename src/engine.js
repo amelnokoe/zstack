@@ -772,6 +772,10 @@ class Engine {
     const report = (phase, percent, message) => onProgress({ phase, percent, message });
     let created = false;
     let site = null;
+    let credentials = null;
+    const domain = String(options.domain || name + '.local').trim().toLowerCase();
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.local$/.test(domain)) throw new Error('Use a local domain such as mysite.local.');
+    if (loadDB().sites.some(item => item.name === name || item.domain === domain) || fs.existsSync(path.join(SITES_DIR, name))) throw new Error('A site or local domain with that name already exists.');
     try {
       report('runtimes', 2, 'Checking and preparing Caddy, PHP and MySQL…');
       if (!fs.existsSync(CADDY)) await this.installCaddyRuntime(p => report('caddy-' + p.phase, p.percent, p.message));
@@ -779,10 +783,10 @@ class Engine {
       if (!this.mysqlStatus().installed) await this.installMySQLRuntime(p => report('mysql-' + p.phase, p.percent, p.message));
       if (!this.mysqlStatus().running) await this.startMySQLRuntime();
       report('database', 55, 'Creating a private database and site-specific MySQL user…');
-      const dbName = name.replace(/-/g, '_').slice(0, 24);
-      const credentials = await this.createWordPressDatabase(dbName);
+      const dbName = 'zstack_' + crypto.createHash('sha256').update(name).digest('hex').slice(0, 12);
+      credentials = await this.createWordPressDatabase(dbName);
       report('site', 60, 'Preparing the WordPress site directory and local domain…');
-      site = await this.createSite({ name, php, dbType: 'mysql', blueprint: 'wordpress', domain: options.domain || name + '.local' });
+      site = await this.createSite({ name, php, dbType: 'mysql', blueprint: 'wordpress', domain });
       created = true;
       const sitePath = path.join(SITES_DIR, name);
       const phpCli = path.join(phpRuntimeDir(php), 'php.exe');
@@ -804,8 +808,16 @@ class Engine {
       return { ...this.listSites().find(s => s.name === name), hostWarning: site.hostWarning, wordpressVersion: WORDPRESS_VERSION, adminUser, adminUrl: 'https://' + site.domain + '/wp-admin/' };
     } catch (error) {
       this.log('WordPress site creation failed for ' + name + ': ' + error.message);
-      if (created && site) { try { await this.stopSite(name); } catch {} try { const db = loadDB(); db.sites = db.sites.filter(s => s.name !== name); saveDB(db); this.removeHosts(site.domain); this.writeCaddyfile(); } catch {} }
-      throw new Error('WordPress installation failed: ' + error.message + (created ? ' The incomplete site folder was preserved for recovery at ' + path.join(SITES_DIR, name) + '.' : ''));
+      if (created && site) {
+        try { await this.stopSite(name); } catch {}
+        try { const db = loadDB(); db.sites = db.sites.filter(s => s.name !== name); saveDB(db); this.removeHosts(site.domain); this.writeCaddyfile(); if (this.caddyProc) await this.reloadCaddy(); } catch (cleanupError) { this.log('Site registry cleanup warning: ' + cleanupError.message); }
+        try { const sitePath = path.join(SITES_DIR, name); if (fs.existsSync(sitePath)) fs.renameSync(sitePath, path.join(SITES_DIR, name + '.failed-' + Date.now())); } catch (cleanupError) { this.log('Failed-site folder recovery warning: ' + cleanupError.message); }
+      }
+      if (credentials) {
+        try { await this.runMysqlCli('DROP DATABASE IF EXISTS `' + credentials.database + '`; DROP USER IF EXISTS \' ' + credentials.username + '\'@\'127.0.0.1\'; FLUSH PRIVILEGES;', this.mysqlSecret()); }
+        catch (cleanupError) { this.log('Could not remove the incomplete WordPress database/user: ' + cleanupError.message); }
+      }
+      throw new Error('WordPress installation failed: ' + error.message + (created ? ' ZStack removed the incomplete site registration and retained its folder with a .failed suffix so you can inspect it.' : ''));
     }
   }
   writeCaddyfile() { const db = loadDB(); fs.writeFileSync(CADDYFILE, buildCaddyfile(db.sites), 'utf8'); }
