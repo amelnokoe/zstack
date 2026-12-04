@@ -30,7 +30,7 @@ const Engine = require('../src/engine');
   const catalog = engine.runtimeCatalog();
   if (!catalog.mysql || catalog.mysql.version !== '8.4.13' || catalog.mysql.port !== 3307) throw new Error('Managed MySQL runtime catalog is incomplete');
   if (!catalog.php.some(v => v.major === '8.2' && v.version === '8.2.36') || !catalog.php.some(v => v.major === '8.3' && v.version === '8.3.37')) throw new Error('Verified PHP runtime catalog is incomplete');
-  if (!catalog.caddy.some(v => v.version === '2.11.7')) throw new Error('Verified Caddy runtime catalog is incomplete');
+  if (!catalog.caddy.some(v => v.version === '2.11.9')) throw new Error('Verified Caddy runtime catalog is incomplete');
   let unsupportedRuntimeBlocked = false; try { engine.removePhpRuntime('8.1'); } catch { unsupportedRuntimeBlocked = true; }
   if (!unsupportedRuntimeBlocked) throw new Error('Runtime Manager allowed removal of an unmanaged PHP version');
   if (!Engine.validateArchiveListing(['./', './manifest.json', './site/', './site/index.php'])) throw new Error('Valid archive listing rejected');
