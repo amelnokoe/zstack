@@ -521,9 +521,25 @@ class Engine {
       throw error;
     }
   }
+  async createWordPressDatabase(name) {
+    name = String(name || '').trim().toLowerCase();
+    if (!/^[a-z][a-z0-9_]{1,23}$/.test(name)) throw new Error('Use a database name with 2–24 lowercase letters, numbers or underscores, beginning with a letter.');
+    if (!this.mysqlStatus().running) throw new Error('Start ZStack-managed MySQL in Runtime Manager before creating a database.');
+    const user = 'zstack_' + name;
+    const password = crypto.randomBytes(24).toString('hex');
+    const quoteIdentifier = value => String.fromCharCode(96) + value + String.fromCharCode(96);
+    const sqlName = quoteIdentifier(name);
+    const sqlUser = "'" + user + "'@'127.0.0.1'";
+    const sqlPassword = "'" + password + "'";
+    await this.runMysqlCli('CREATE DATABASE ' + sqlName + ' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; CREATE USER ' + sqlUser + ' IDENTIFIED BY ' + sqlPassword + '; GRANT ALL PRIVILEGES ON ' + sqlName + '.* TO ' + sqlUser + '; FLUSH PRIVILEGES;', this.mysqlSecret());
+    this.log('Created a dedicated MySQL database and least-scope user for WordPress: ' + name + '.');
+    return { database: name, username: user, password, host: '127.0.0.1', port: MYSQL_CATALOG.port, dbHost: '127.0.0.1:' + MYSQL_CATALOG.port };
+  }
   async installMySQLRuntime(onProgress = () => {}) {
     if (process.platform !== 'win32' || process.arch !== 'x64') throw new Error('ZStack-managed MySQL currently supports 64-bit Windows only.');
     if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows credential encryption is unavailable. MySQL installation is blocked so ZStack does not store an unprotected administrator password.');
+    const prerequisite = await this.checkPhpPrerequisites();
+    if (prerequisite.supported && !prerequisite.installed) await this.installVCRedist();
     if (this.mysqlStatus().installed && this.mysqlStatus().initialized) {
       if (!fs.existsSync(MYSQL_SECRET)) {
         const recoveryPassword = crypto.randomBytes(32).toString('hex');
