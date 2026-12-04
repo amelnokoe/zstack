@@ -97,8 +97,8 @@ main{padding:18px 22px;height:100vh;max-width:none}
 <button onclick="showCreate()">＋ &nbsp; Create a Site</button>
 <button class="ghost" onclick="importSite()">⇧ &nbsp; Import Project</button>
 <div class="nav-caption">WORKSPACE</div>
-<button class="nav-link active" data-view="overview" onclick="navTo('overview',this)"><span class="nav-icon">▦</span> Overview</button>
-<button class="nav-link" data-view="projects" onclick="navTo('projects',this)"><span class="nav-icon">◫</span> My Projects</button>
+<button class="nav-link" data-view="overview" onclick="navTo('overview',this)"><span class="nav-icon">▦</span> Overview</button>
+<button class="nav-link active" data-view="projects" onclick="navTo('projects',this)"><span class="nav-icon">◫</span> Sites</button>
 <button class="nav-link" data-view="runtime" onclick="navTo('runtime',this)"><span class="nav-icon">⌘</span> Runtime Manager</button>
 <div class="nav-caption">EXTENSIONS</div>
 <button class="nav-link" data-view="addons" onclick="navTo('addons',this)"><span class="nav-icon">◇</span> Add-ons</button>
@@ -164,7 +164,7 @@ function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function toast(message,error=false){const t=$('toast');t.textContent=message;t.className=error?'error':'';t.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display='none',5000)}
 const workspacePages={
  overview:{title:'Overview',description:'Your ZStack workspace at a glance.',items:['setupWizard','toolbar','stats','runtimeCard']},
- projects:{title:'My Projects',description:'Create, import and manage your local development projects.',items:['createBox','sites']},
+ projects:{title:'Sites',description:'Manage your local WordPress websites and PHP projects.',items:['createBox','sites']},
  runtime:{title:'Runtime Manager',description:'Install, verify and manage the runtimes powering your local sites.',items:['runtimeManager']},
  addons:{title:'Add-ons',description:'Discover upcoming extensions for your ZStack workspace.',items:['workspaceModules','wordPressStudio']},
  activity:{title:'Activity & Logs',description:'Review diagnostics, workspace details and application information.',items:['diagnostics','workspaceInfo','aboutPanel']}
@@ -244,7 +244,7 @@ async function confirmImportSite(){
 async function showLan(){try{const d=await window.zstack.lan();$('lanInfo').innerHTML=`LAN IP: <b>${esc(d.ip)}</b><br>`+d.sites.map(s=>`<div class="shareline">${esc(s.url)} ${s.running?'':'(stopped)'}</div>`).join('');}catch(e){toast(e.message,true)}}
 async function runSetupCheck(){const box=$('setupResults');box.textContent='Checking Windows environment…';try{const d=await window.zstack.setupDiagnostics();const items=[{ok:d.supported,label:`Platform: ${d.platform} / ${d.arch}`},{ok:d.administrator,label:d.administrator===null?'Administrator status not available':d.administrator?'Administrator privileges detected':'Standard user session — elevation may be needed for local domains'},{ok:d.hostsWritable,label:d.hostsWritable?'Windows hosts file is writable':'Windows hosts file is not writable in this session' },...d.ports.map(p=>({ok:p.available,label:`Port ${p.port}: ${p.reason}`})),{ok:d.runtime.caddy.installed,label:d.runtime.caddy.installed?'Caddy web server installed':'Caddy web server not installed'},...d.runtime.php.map(p=>({ok:p.installed,label:`PHP ${p.version}: ${p.installed?'installed':'not installed'}`}))];box.innerHTML=items.map(i=>`<div style="padding:4px 0;color:${i.ok?'#86efac':'#fbbf24'}">${i.ok?'✓':'!'} ${esc(i.label)}</div>`).join('')+(d.recommendations.length?`<div style="border-top:1px solid #514365;margin-top:10px;padding-top:10px"><b>Recommended actions</b>${d.recommendations.map(r=>`<div style="padding-top:5px">• ${esc(r)}</div>`).join('')}</div>`:'<p style="margin:10px 0 0;color:#86efac">Your basic environment checks look good. Install the required runtimes to begin.</p>');}catch(e){box.textContent=e.message;toast(e.message,true)}}function dismissSetup(){$('setupWizard').hidden=true;try{localStorage.setItem('zstack-setup-dismissed','1')}catch{}}function showAbout(){navTo('activity');$('aboutPanel').hidden=false;}function hideAbout(){$('aboutPanel').hidden=true;}
 buildWorkspacePages();
-navTo('overview');
+navTo('projects');
 if(!localStorage.getItem('zstack-setup-dismissed'))runSetupCheck();
 (async()=>{await refresh();await detectWordPressStudio()})();
 </script></body></html>
