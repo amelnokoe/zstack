@@ -134,9 +134,11 @@ function validateArchiveListing(entries, verboseLines = []) {
 }
 
 function buildCaddyfile(sites) {
-  let out = '{\n  admin off\n}\n\n';
+  let out = '{\n  admin off\n  auto_https disable_redirects\n}\n\n';
   out += ':' + HTTP_PORT + ' {\n';
   for (const s of sites) {
+    const matcher = '@site_' + s.name.replace(/-/g, '_') + '_host';
+    out += `  ${matcher} host ${s.domain}\n  redir ${matcher} ${localSiteUrl(s.domain)}{uri} 308\n`;
     out += `  redir /${s.name} /${s.name}/ 308\n`;
     out += `  handle_path /${s.name}/* {\n    root * "${path.join(SITES_DIR, s.name).replace(/\\/g, '/')}"\n    php_fastcgi 127.0.0.1:${s.phpPort}\n    file_server\n  }\n`;
   }
