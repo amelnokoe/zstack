@@ -1,7 +1,7 @@
 {
   "name": "zstack",
-  "version": "1.9.1",
-  "description": "ZStack — Your Development Workspace. Focused tab navigation, reliable project import and an extensible add-ons workspace.",
+  "version": "1.10.0",
+  "description": "ZStack — Your Development Workspace. Windows-first PHP development workspace with managed MySQL and WordPress Studio integration.",
   "main": "src/main.js",
   "author": "Zynkara Technologies Limited",
   "license": "UNLICENSED",
