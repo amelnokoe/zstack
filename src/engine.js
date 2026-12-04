@@ -382,7 +382,15 @@ class Engine {
     const pkg = CADDY_CATALOG['2.11.9'];
     if (process.platform !== 'win32') throw new Error('Caddy Runtime Manager currently installs Windows x64 only.');
     const target = CADDY_RUNTIME_DIR;
-    if (fs.existsSync(path.join(target, 'caddy.exe'))) return { installed: true, version: pkg.version, alreadyInstalled: true };
+    const existingBinary = path.join(target, 'caddy.exe');
+    if (fs.existsSync(existingBinary)) {
+      try {
+        const installed = await execFileAsync(existingBinary, ['version'], { windowsHide: true, timeout: 15000, maxBuffer: 1024 * 1024 });
+        const installedVersion = String(installed.stdout || installed.stderr || '').match(/v?(\\d+\\.\\d+\\.\\d+)/)?.[1] || '';
+        if (installedVersion === pkg.version) return { installed: true, version: pkg.version, alreadyInstalled: true };
+        this.log('Updating managed Caddy from ' + (installedVersion || 'an unknown version') + ' to ' + pkg.version + '.');
+      } catch (error) { this.log('Existing Caddy could not be version-checked; replacing it with the verified ' + pkg.version + ' build.'); }
+    }
     ensureDir(path.dirname(target));
     const staging = `${target}.install-${Date.now()}`;
     const archive = path.join(path.dirname(target), `caddy-${pkg.version}-${Date.now()}.zip`);
@@ -426,8 +434,11 @@ class Engine {
       onProgress({ phase: 'validate', percent: 0, message: 'Validating Caddy executable…' });
       const check = await execFileAsync(candidate, ['version'], { windowsHide: true, timeout: 15000, maxBuffer: 1024 * 1024 });
       if (!String(check.stdout || check.stderr).includes(pkg.version)) throw new Error(`Caddy version validation failed. Expected ${pkg.version}.`);
-      if (fs.existsSync(target)) fs.rmSync(target, { recursive: true, force: true });
-      fs.renameSync(staging, target);
+      let backup = null;
+      if (fs.existsSync(target)) { backup = target + '.backup-' + Date.now(); fs.renameSync(target, backup); }
+      try { fs.renameSync(staging, target); }
+      catch (installError) { if (backup && fs.existsSync(backup) && !fs.existsSync(target)) fs.renameSync(backup, target); throw installError; }
+      if (backup && fs.existsSync(backup)) fs.rmSync(backup, { recursive: true, force: true });
       CADDY = path.join(target, 'caddy.exe');
       this.log(`Caddy ${pkg.version} installed successfully.`);
       onProgress({ phase: 'complete', percent: 100, message: `Caddy ${pkg.version} is ready.` });
