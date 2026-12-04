@@ -1,6 +1,11 @@
 'use strict';
 const { app, BrowserWindow, ipcMain, shell, dialog, clipboard } = require('electron');
 const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const { spawn, execFile } = require('child_process');
+const { promisify } = require('util');
+const execFileAsync = promisify(execFile);
 const Engine = require('./engine');
 let win;
 let isQuitting = false;
@@ -23,6 +28,50 @@ app.on('before-quit', event => {
   engine.stopAll().finally(() => { isQuitting = true; app.quit(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+
+async function wordpressStudioStatus() {
+  if (process.platform !== 'win32') return { installed: false, supported: false, message: 'WordPress Studio integration currently targets Windows.' };
+  const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  const candidates = [
+    path.join(local, 'Programs', 'WordPress Studio', 'WordPress Studio.exe'),
+    path.join(local, 'Programs', 'Automattic', 'WordPress Studio', 'WordPress Studio.exe'),
+    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'WordPress Studio', 'WordPress Studio.exe'),
+    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Automattic', 'WordPress Studio', 'WordPress Studio.exe')
+  ];
+  const executable = candidates.find(candidate => fs.existsSync(candidate)) || null;
+  let appId = null;
+  let cli = null;
+  try {
+    const result = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "$app = Get-StartApps | Where-Object { $_.Name -like '*WordPress Studio*' } | Select-Object -First 1; if ($app) { $app.AppID }"], { windowsHide: true, timeout: 10000, maxBuffer: 1024 * 1024 });
+    appId = String(result.stdout || '').trim() || null;
+  } catch {}
+  try {
+    const result = await execFileAsync('where.exe', ['studio'], { windowsHide: true, timeout: 5000, maxBuffer: 1024 * 1024 });
+    cli = String(result.stdout || '').split(/\r?\n/).map(value => value.trim()).find(Boolean) || null;
+  } catch {}
+  return { installed: !!(executable || appId || cli), supported: true, executable, appId, cli, launchMethod: executable ? 'desktop' : appId ? 'store' : cli ? 'cli' : null };
+}
+async function launchWordPressStudio() {
+  const status = await wordpressStudioStatus();
+  if (!status.installed) throw new Error('WordPress Studio is not detected. Use Install WordPress Studio to get the official Windows app first.');
+  if (status.executable) {
+    const proc = spawn(status.executable, [], { detached: true, stdio: 'ignore', windowsHide: false });
+    proc.unref();
+    return { launched: true, method: 'desktop' };
+  }
+  if (status.appId) {
+    const proc = spawn('explorer.exe', ['shell:AppsFolder\\' + status.appId], { detached: true, stdio: 'ignore', windowsHide: false });
+    proc.unref();
+    return { launched: true, method: 'store' };
+  }
+  if (status.cli) {
+    const proc = spawn(status.cli, ['ui'], { detached: true, stdio: 'ignore', windowsHide: false });
+    proc.unref();
+    return { launched: true, method: 'cli' };
+  }
+  throw new Error('WordPress Studio was detected but ZStack could not determine how to launch it. Reinstall the official desktop app.');
+}
+
 
 ipcMain.handle('sites:list', () => engine.listSites());
 ipcMain.handle('sites:create', (_e, data) => engine.createSite(data || {}));
@@ -58,3 +107,11 @@ ipcMain.handle('runtime:caddy-install', event => engine.installCaddyRuntime(prog
 ipcMain.handle('runtime:caddy-remove', () => engine.removeCaddyRuntime());
 ipcMain.handle('runtime:install', (event, version) => engine.installPhpRuntime(version, progress => { if (!event.sender.isDestroyed()) event.sender.send('runtime:progress', progress); }));
 ipcMain.handle('runtime:remove', (_event, version) => engine.removePhpRuntime(version));
+
+ipcMain.handle('mysql:status', () => engine.mysqlStatus());
+ipcMain.handle('mysql:install', event => engine.installMySQLRuntime(progress => { if (!event.sender.isDestroyed()) event.sender.send('runtime:progress', progress); }));
+ipcMain.handle('mysql:start', () => engine.startMySQLRuntime());
+ipcMain.handle('mysql:stop', () => engine.stopMySQLRuntime());
+ipcMain.handle('wordpress:status', () => wordpressStudioStatus());
+ipcMain.handle('wordpress:install', () => shell.openExternal('https://wordpress.studio/app/'));
+ipcMain.handle('wordpress:launch', () => launchWordPressStudio());
