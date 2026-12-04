@@ -609,10 +609,20 @@ class Engine {
       report('extract', 0, 'Extracting MySQL Server…');
       const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
       await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', 'Expand-Archive -LiteralPath ' + quote(archive) + ' -DestinationPath ' + quote(staging) + ' -Force'], { windowsHide: true, timeout: 600000, maxBuffer: 10 * 1024 * 1024 });
-      const extracted = fs.existsSync(path.join(staging, 'bin', 'mysqld.exe')) ? staging : fs.readdirSync(staging).map(name => path.join(staging, name)).find(folder => fs.existsSync(path.join(folder, 'bin', 'mysqld.exe')));
-      if (!extracted) throw new Error('The MySQL archive did not contain a recognizable Windows server folder.');
-      const candidate = path.join(extracted, 'bin', 'mysqld.exe');
-      if (!fs.existsSync(candidate) || !fs.existsSync(path.join(extracted, 'bin', 'mysql.exe'))) throw new Error('The verified MySQL archive is missing the expected server or client executables.');
+      const findFile = (folder, fileName, depth = 0) => {
+        if (depth > 6) return null;
+        const entries = fs.readdirSync(folder, { withFileTypes: true });
+        for (const entry of entries) if (entry.isFile() && entry.name.toLowerCase() === fileName.toLowerCase()) return path.join(folder, entry.name);
+        for (const entry of entries) if (entry.isDirectory()) { const found = findFile(path.join(folder, entry.name), fileName, depth + 1); if (found) return found; }
+        return null;
+      };
+      const candidate = findFile(staging, 'mysqld.exe');
+      const clientExecutable = findFile(staging, 'mysql.exe');
+      if (!candidate || !clientExecutable || path.dirname(candidate) !== path.dirname(clientExecutable)) {
+        const contents = fs.readdirSync(staging).join(', ');
+        throw new Error('The verified MySQL archive did not contain matching server/client binaries. Extracted top-level entries: ' + contents);
+      }
+      const extracted = path.dirname(path.dirname(candidate));
       report('validate', 0, 'Validating MySQL server version…');
       const check = await execFileAsync(candidate, ['--version'], { windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024 });
       if (!String(check.stdout || check.stderr).includes(MYSQL_CATALOG.version)) throw new Error('MySQL executable version validation failed. Expected ' + MYSQL_CATALOG.version + '.');
