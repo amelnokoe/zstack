@@ -567,13 +567,13 @@ class Engine {
     name = String(name || '').trim().toLowerCase();
     if (!/^[a-z][a-z0-9_]{1,23}$/.test(name)) throw new Error('Use a database name with 2–24 lowercase letters, numbers or underscores, beginning with a letter.');
     if (!this.mysqlStatus().running) throw new Error('Start ZStack-managed MySQL in Runtime Manager before creating a database.');
-    const user = 'zstack_' + name;
+    const user = 'zstack_' + crypto.randomBytes(6).toString('hex');
     const password = crypto.randomBytes(24).toString('hex');
     const quoteIdentifier = value => String.fromCharCode(96) + value + String.fromCharCode(96);
     const sqlName = quoteIdentifier(name);
     const sqlUser = "'" + user + "'@'127.0.0.1'";
     const sqlPassword = "'" + password + "'";
-    await this.runMysqlCli('CREATE DATABASE IF NOT EXISTS ' + sqlName + ' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; CREATE USER IF NOT EXISTS ' + sqlUser + ' IDENTIFIED BY ' + sqlPassword + '; ALTER USER ' + sqlUser + ' IDENTIFIED BY ' + sqlPassword + '; GRANT ALL PRIVILEGES ON ' + sqlName + '.* TO ' + sqlUser + '; FLUSH PRIVILEGES;', this.mysqlSecret());
+    await this.runMysqlCli('CREATE DATABASE IF NOT EXISTS ' + sqlName + ' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; CREATE USER ' + sqlUser + ' IDENTIFIED BY ' + sqlPassword + '; GRANT ALL PRIVILEGES ON ' + sqlName + '.* TO ' + sqlUser + '; FLUSH PRIVILEGES;', this.mysqlSecret());
     this.log('Created a dedicated MySQL database and least-scope user for WordPress: ' + name + '.');
     return { database: name, username: user, password, host: '127.0.0.1', port: MYSQL_CATALOG.port, dbHost: '127.0.0.1:' + MYSQL_CATALOG.port };
   }
