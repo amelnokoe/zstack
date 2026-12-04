@@ -34,8 +34,12 @@ async function wordpressStudioStatus() {
   const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
   const candidates = [
     path.join(local, 'Programs', 'WordPress Studio', 'WordPress Studio.exe'),
+    path.join(local, 'Programs', 'WordPress Studio', 'Studio.exe'),
+    path.join(local, 'Programs', 'Studio', 'Studio.exe'),
     path.join(local, 'Programs', 'Automattic', 'WordPress Studio', 'WordPress Studio.exe'),
     path.join(process.env.ProgramFiles || 'C:\\Program Files', 'WordPress Studio', 'WordPress Studio.exe'),
+    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'WordPress Studio', 'Studio.exe'),
+    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Studio', 'Studio.exe'),
     path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Automattic', 'WordPress Studio', 'WordPress Studio.exe')
   ];
   const executable = candidates.find(candidate => fs.existsSync(candidate)) || null;
@@ -118,5 +122,5 @@ ipcMain.handle('mysql:start', () => engine.startMySQLRuntime());
 ipcMain.handle('mysql:stop', () => engine.stopMySQLRuntime());
 ipcMain.handle('mysql:create-wordpress-db', (_event, name) => engine.createWordPressDatabase(name));
 ipcMain.handle('wordpress:status', () => wordpressStudioStatus());
-ipcMain.handle('wordpress:install', () => shell.openExternal('https://wordpress.studio/app/'));
+ipcMain.handle('wordpress:install', () => shell.openExternal('https://wordpress.studio/download/'));
 ipcMain.handle('wordpress:launch', () => launchWordPressStudio());
