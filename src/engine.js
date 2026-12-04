@@ -9,7 +9,7 @@ const net = require('net');
 const crypto = require('crypto');
 const { pipeline } = require('stream/promises');
 const { promisify } = require('util');
-const { shell, app } = require('electron');
+const { shell, app, safeStorage } = require('electron');
 const execFileAsync = promisify(execFile);
 
 const APP_ROOT = path.resolve(__dirname, '..');
@@ -20,6 +20,11 @@ const SITES_DIR = path.join(DATA_ROOT, 'sites');
 const CADDY_RUNTIME_DIR = path.join(app.getPath('userData'), 'runtimes', 'caddy');
 let CADDY = fs.existsSync(path.join(CADDY_RUNTIME_DIR, 'caddy.exe')) ? path.join(CADDY_RUNTIME_DIR, 'caddy.exe') : path.join(BIN, 'caddy.exe');
 const CADDYFILE = path.join(DATA_ROOT, 'Caddyfile');
+const MYSQL_CATALOG = { version: '8.4.13', url: 'https://dev.mysql.com/get/Downloads/MySQL-8.4/mysql-8.4.13-winx64.zip', md5: '7b94489d5524dea9b27097068bea25a8', port: 3307 };
+const MYSQL_RUNTIME_ROOT = path.join(app.getPath('userData'), 'runtimes', 'mysql-8.4.13');
+const MYSQL_DATA_ROOT = path.join(app.getPath('userData'), 'mysql-data');
+const MYSQL_CONFIG = path.join(MYSQL_RUNTIME_ROOT, 'my.ini');
+const MYSQL_SECRET = path.join(app.getPath('userData'), 'mysql-root.enc');
 const DB_FILE = path.join(DATA_ROOT, 'zstack.json');
 const HOSTS = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'drivers', 'etc', 'hosts');
 const VALID_PHP = new Set(['8.1', '8.2', '8.3']);
@@ -62,7 +67,7 @@ function preparePhpRuntime(version) {
   const ini = phpIni(version);
   if (!fs.existsSync(ini)) {
     const extensionDir = path.join(runtimeDir, 'ext');
-    const extensions = ['curl', 'fileinfo', 'gd', 'intl', 'mbstring', 'openssl', 'pdo_sqlite', 'sqlite3', 'zip'];
+    const extensions = ['curl', 'fileinfo', 'gd', 'intl', 'mbstring', 'mysqli', 'openssl', 'pdo_mysql', 'pdo_sqlite', 'sqlite3', 'zip'];
     const enabled = extensions.filter(name => fs.existsSync(path.join(extensionDir, `php_${name}.dll`)));
     const lines = [
       '[PHP]',
@@ -135,6 +140,7 @@ class Engine {
     this.lastError = null;
     this.logs = [];
     this.setupInProgress = false;
+    this.mysqlProc = null;
   }
   listSites() {
     const db = loadDB();
@@ -191,6 +197,7 @@ class Engine {
       caddy: { installed: caddyExists, path: CADDY, running: !!this.caddyProc, managed: CADDY.startsWith(CADDY_RUNTIME_DIR) },
       php: versions,
       cloudflared: { installed: cloudflaredExists, path: path.join(BIN, 'cloudflared.exe') },
+      mysql: this.mysqlStatus(),
       ready: caddyExists && versions.some(v => v.installed),
       missing: [!caddyExists ? 'Caddy web server' : null, ...versions.filter(v => !v.installed).map(v => `PHP ${v.version}`)].filter(Boolean)
     };
@@ -226,9 +233,9 @@ class Engine {
     };
   }
   runtimeCatalog() {
-    return { php: Object.entries(PHP_CATALOG).map(([major, item]) => ({ major, version: item.version, channel: item.channel, installed: fs.existsSync(phpExe(major)), path: path.dirname(phpExe(major)), managed: fs.existsSync(path.join(PHP_RUNTIME_ROOT, `php-${major}`)) })), caddy: Object.values(CADDY_CATALOG).map(item => ({ version: item.version, installed: fs.existsSync(path.join(CADDY_RUNTIME_DIR, 'caddy.exe')) || fs.existsSync(path.join(BIN, 'caddy.exe')), managed: fs.existsSync(path.join(CADDY_RUNTIME_DIR, 'caddy.exe')) })) };
+    return { php: Object.entries(PHP_CATALOG).map(([major, item]) => ({ major, version: item.version, channel: item.channel, installed: fs.existsSync(phpExe(major)), path: path.dirname(phpExe(major)), managed: fs.existsSync(path.join(PHP_RUNTIME_ROOT, `php-${major}`)) })), caddy: Object.values(CADDY_CATALOG).map(item => ({ version: item.version, installed: fs.existsSync(path.join(CADDY_RUNTIME_DIR, 'caddy.exe')) || fs.existsSync(path.join(BIN, 'caddy.exe')), managed: fs.existsSync(path.join(CADDY_RUNTIME_DIR, 'caddy.exe')) })), mysql: this.mysqlStatus() };
   }
-  async downloadVerified(url, destination, expectedHash, onProgress = () => {}, algorithm = 'sha256') {
+  async downloadVerified(url, destination, expectedHash, onProgress = () => {}, algorithm = 'sha256', maxBytes = 200 * 1024 * 1024, timeoutMs = 120000) {
     const request = (target, redirects = 0) => new Promise((resolve, reject) => {
       if (redirects > 5) return reject(new Error('Too many redirects while downloading a runtime.'));
       if (!String(target).startsWith('https://')) return reject(new Error('The runtime download redirected to a non-HTTPS address. Download rejected.'));
@@ -238,7 +245,7 @@ class Engine {
           const next = new URL(response.headers.location, target).toString(); response.resume(); return resolve(request(next, redirects + 1));
         }
         if (response.statusCode !== 200) { response.resume(); return reject(new Error(`Runtime download server returned HTTP ${response.statusCode}.`)); }
-        const total = Number(response.headers['content-length'] || 0); if (total > 200 * 1024 * 1024) { response.resume(); return reject(new Error('The runtime package is larger than the allowed download size.')); } let received = 0;
+        const total = Number(response.headers['content-length'] || 0); if (total > maxBytes) { response.resume(); return reject(new Error('The runtime package is larger than the allowed download size.')); } let received = 0;
         const hash = crypto.createHash(algorithm);
         const meter = new (require('stream').Transform)({ transform(chunk, enc, cb) { received += chunk.length; hash.update(chunk); onProgress({ phase: 'download', received, total, percent: total ? Math.min(99, Math.round(received / total * 100)) : null }); cb(null, chunk); } });
         pipeline(response, meter, fs.createWriteStream(destination)).then(() => {
@@ -247,7 +254,7 @@ class Engine {
           resolve({ bytes: received, [algorithm]: actual, sha256: algorithm === 'sha256' ? actual : undefined });
         }).catch(reject);
       });
-      req.setTimeout(120000, () => req.destroy(new Error('PHP download timed out. Check your internet connection and retry.')));
+      req.setTimeout(timeoutMs, () => req.destroy(new Error('Runtime download timed out. Check your internet connection and retry.')));
       req.on('error', reject);
     });
     return request(url);
@@ -408,6 +415,166 @@ class Engine {
     this.log(`Removed managed PHP ${major} runtime.`);
     return true;
   }
+  mysqlStatus() {
+    const mysqld = path.join(MYSQL_RUNTIME_ROOT, 'bin', 'mysqld.exe');
+    const mysql = path.join(MYSQL_RUNTIME_ROOT, 'bin', 'mysql.exe');
+    return {
+      version: MYSQL_CATALOG.version,
+      installed: fs.existsSync(mysqld) && fs.existsSync(mysql),
+      initialized: fs.existsSync(path.join(MYSQL_DATA_ROOT, 'auto.cnf')) && fs.existsSync(path.join(MYSQL_DATA_ROOT, 'mysql')),
+      running: !!this.mysqlProc && this.mysqlProc.exitCode === null && !this.mysqlProc.killed,
+      host: '127.0.0.1',
+      port: MYSQL_CATALOG.port,
+      dataPath: MYSQL_DATA_ROOT,
+      managed: true
+    };
+  }
+  mysqlSecret() {
+    if (!fs.existsSync(MYSQL_SECRET)) throw new Error('ZStack could not find the encrypted MySQL administrator credential. Do not reinitialize the database; contact ZStack support to recover it.');
+    if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows credential encryption is unavailable. MySQL cannot safely unlock its stored administrator credential.');
+    return safeStorage.decryptString(Buffer.from(fs.readFileSync(MYSQL_SECRET, 'utf8'), 'base64'));
+  }
+  async runMysqlCli(sql, password) {
+    const client = path.join(MYSQL_RUNTIME_ROOT, 'bin', 'mysql.exe');
+    if (!fs.existsSync(client)) throw new Error('The managed MySQL command-line client is missing.');
+    const args = [];
+    let optionFile = null;
+    if (password !== undefined) {
+      optionFile = path.join(os.tmpdir(), 'zstack-mysql-client-' + process.pid + '-' + Date.now() + '.ini');
+      fs.writeFileSync(optionFile, '[client]\r\nuser=root\r\npassword=' + password + '\r\nhost=127.0.0.1\r\nport=' + MYSQL_CATALOG.port + '\r\nprotocol=tcp\r\n', { mode: 0o600 });
+      args.push('--defaults-extra-file=' + optionFile);
+    } else {
+      args.push('--protocol=tcp', '--host=127.0.0.1', '--port=' + MYSQL_CATALOG.port, '--user=root');
+    }
+    args.push('--batch', '--skip-column-names');
+    try {
+      return await new Promise((resolve, reject) => {
+        const proc = spawn(client, args, { cwd: path.dirname(client), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+        let stdout = '', stderr = '';
+        proc.stdout.on('data', chunk => { stdout += chunk.toString(); });
+        proc.stderr.on('data', chunk => { stderr += chunk.toString(); });
+        proc.once('error', reject);
+        proc.once('close', code => code === 0 ? resolve(stdout.trim()) : reject(new Error('MySQL command failed: ' + (stderr.trim() || stdout.trim() || ('exit code ' + code)))));
+        proc.stdin.end(sql + '\n');
+      });
+    } finally {
+      if (optionFile) { try { fs.rmSync(optionFile, { force: true }); } catch {} }
+    }
+  }
+  async waitForMySQL(timeoutMs = 60000) {
+    const started = Date.now();
+    while (Date.now() - started < timeoutMs) {
+      if (!this.mysqlProc || this.mysqlProc.exitCode !== null) throw new Error('MySQL stopped while starting. Review Activity & Logs for the server error.');
+      const available = await new Promise(resolve => {
+        const socket = net.connect(MYSQL_CATALOG.port, '127.0.0.1');
+        socket.setTimeout(700);
+        socket.once('connect', () => { socket.destroy(); resolve(true); });
+        socket.once('error', () => resolve(false));
+        socket.once('timeout', () => { socket.destroy(); resolve(false); });
+      });
+      if (available) return true;
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    throw new Error('MySQL did not become ready on 127.0.0.1:' + MYSQL_CATALOG.port + '. Check whether another database is using this port.');
+  }
+  async startMySQLRuntime(options = {}) {
+    if (process.platform !== 'win32' || process.arch !== 'x64') throw new Error('ZStack-managed MySQL currently supports 64-bit Windows only.');
+    const status = this.mysqlStatus();
+    if (!status.installed) throw new Error('Install MySQL from Runtime Manager before starting it.');
+    if (!status.initialized) throw new Error('MySQL data has not been initialized. Run the MySQL installation again.');
+    if (this.mysqlProc && this.mysqlProc.exitCode === null) return { ...this.mysqlStatus(), alreadyRunning: true };
+    const mysqld = path.join(MYSQL_RUNTIME_ROOT, 'bin', 'mysqld.exe');
+    const proc = spawn(mysqld, ['--defaults-file=' + MYSQL_CONFIG, '--console'], { cwd: MYSQL_RUNTIME_ROOT, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    this.mysqlProc = proc;
+    proc.once('error', error => { this.mysqlProc = null; this.log('MySQL failed to launch: ' + error.message); });
+    proc.once('exit', (code, signal) => { if (this.mysqlProc === proc) this.mysqlProc = null; if (code && code !== 0) this.log('MySQL exited (code ' + code + ', signal ' + (signal || 'none') + ').'); });
+    proc.stdout?.on('data', data => this.log('[MySQL] ' + data.toString().trim()));
+    proc.stderr?.on('data', data => this.log('[MySQL] ' + data.toString().trim()));
+    try {
+      await this.waitForMySQL();
+      if (options.bootstrapPassword) {
+        const password = options.bootstrapPassword;
+        await this.runMysqlCli("ALTER USER 'root'@'localhost' IDENTIFIED BY '" + password + "'; FLUSH PRIVILEGES;");
+        if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows credential encryption is unavailable. MySQL root password was not saved.');
+        const encrypted = safeStorage.encryptString(password);
+        fs.writeFileSync(MYSQL_SECRET, encrypted.toString('base64'), { mode: 0o600 });
+      } else {
+        await this.runMysqlCli('SELECT 1;', this.mysqlSecret());
+      }
+      this.log('MySQL ' + MYSQL_CATALOG.version + ' is running on 127.0.0.1:' + MYSQL_CATALOG.port + '.');
+      return this.mysqlStatus();
+    } catch (error) {
+      try { proc.kill(); } catch {}
+      if (this.mysqlProc === proc) this.mysqlProc = null;
+      throw error;
+    }
+  }
+  async installMySQLRuntime(onProgress = () => {}) {
+    if (process.platform !== 'win32' || process.arch !== 'x64') throw new Error('ZStack-managed MySQL currently supports 64-bit Windows only.');
+    if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows credential encryption is unavailable. MySQL installation is blocked so ZStack does not store an unprotected administrator password.');
+    if (this.mysqlStatus().installed && this.mysqlStatus().initialized) return { ...this.mysqlStatus(), alreadyInstalled: true };
+    ensureDir(path.dirname(MYSQL_RUNTIME_ROOT));
+    const staging = path.join(path.dirname(MYSQL_RUNTIME_ROOT), '.mysql-install-' + Date.now());
+    const archive = path.join(os.tmpdir(), 'zstack-mysql-' + Date.now() + '.zip');
+    ensureDir(staging);
+    const report = (phase, percent, message) => onProgress({ phase, percent, message });
+    try {
+      this.log('Downloading official MySQL Community Server ' + MYSQL_CATALOG.version + ' for Windows x64.');
+      report('download', 0, 'Downloading MySQL Community Server ' + MYSQL_CATALOG.version + '…');
+      const result = await this.downloadVerified(MYSQL_CATALOG.url, archive, MYSQL_CATALOG.md5, p => report('download', p.percent, 'Downloading MySQL…'), 'md5', 400 * 1024 * 1024, 900000);
+      this.log('Verified MySQL package against the official MySQL download-page MD5 checksum: ' + result.md5 + '.');
+      report('extract', 0, 'Extracting MySQL Server…');
+      const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
+      await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', 'Expand-Archive -LiteralPath ' + quote(archive) + ' -DestinationPath ' + quote(staging) + ' -Force'], { windowsHide: true, timeout: 600000, maxBuffer: 10 * 1024 * 1024 });
+      const extracted = path.join(staging, 'mysql-' + MYSQL_CATALOG.version + '-winx64');
+      const candidate = path.join(extracted, 'bin', 'mysqld.exe');
+      if (!fs.existsSync(candidate) || !fs.existsSync(path.join(extracted, 'bin', 'mysql.exe'))) throw new Error('The verified MySQL archive is missing the expected server or client executables.');
+      report('validate', 0, 'Validating MySQL server version…');
+      const check = await execFileAsync(candidate, ['--version'], { windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024 });
+      if (!String(check.stdout || check.stderr).includes(MYSQL_CATALOG.version)) throw new Error('MySQL executable version validation failed. Expected ' + MYSQL_CATALOG.version + '.');
+      if (fs.existsSync(MYSQL_RUNTIME_ROOT)) throw new Error('A MySQL runtime folder already exists. Preserve it and use Runtime Manager recovery rather than overwrite it.');
+      fs.renameSync(extracted, MYSQL_RUNTIME_ROOT);
+      ensureDir(MYSQL_DATA_ROOT);
+      const slash = value => value.replace(/\\/g, '/');
+      const config = [
+        '[mysqld]',
+        'basedir=' + slash(MYSQL_RUNTIME_ROOT),
+        'datadir=' + slash(MYSQL_DATA_ROOT),
+        'port=' + MYSQL_CATALOG.port,
+        'bind-address=127.0.0.1',
+        'mysqlx=0',
+        'character-set-server=utf8mb4',
+        'collation-server=utf8mb4_0900_ai_ci',
+        'max_allowed_packet=64M',
+        'log-error=' + slash(path.join(MYSQL_DATA_ROOT, 'zstack-mysql-error.log')),
+        ''
+      ].join('\r\n');
+      fs.writeFileSync(MYSQL_CONFIG, config, 'utf8');
+      if (!fs.existsSync(path.join(MYSQL_DATA_ROOT, 'auto.cnf'))) {
+        report('initialize', 0, 'Initializing the private MySQL data directory…');
+        await execFileAsync(candidate, ['--defaults-file=' + MYSQL_CONFIG, '--initialize-insecure', '--console'], { windowsHide: true, timeout: 240000, maxBuffer: 4 * 1024 * 1024 });
+      }
+      const password = crypto.randomBytes(32).toString('hex');
+      report('start', 0, 'Starting MySQL and securing the administrator account…');
+      await this.startMySQLRuntime({ bootstrapPassword: password });
+      report('complete', 100, 'MySQL ' + MYSQL_CATALOG.version + ' is installed, secured and running.');
+      return this.mysqlStatus();
+    } catch (error) {
+      this.log('MySQL installation failed: ' + error.message);
+      throw error;
+    } finally {
+      try { if (fs.existsSync(archive)) fs.rmSync(archive, { force: true }); } catch {}
+      try { if (fs.existsSync(staging)) fs.rmSync(staging, { recursive: true, force: true }); } catch {}
+    }
+  }
+  async stopMySQLRuntime() {
+    const proc = this.mysqlProc;
+    if (!proc) return true;
+    try { proc.kill(); } catch {}
+    this.mysqlProc = null;
+    this.log('Stopped ZStack-managed MySQL.');
+    return true;
+  }
   getStats() {
     const sites = this.listSites();
     let totalBytes = 0;
@@ -503,6 +670,7 @@ class Engine {
     for (const proc of this.phpProcs.values()) { try { proc.kill(); } catch {} }
     this.phpProcs.clear();
     if (this.cfProc) { try { this.cfProc.kill(); } catch {} this.cfProc = null; }
+    await this.stopMySQLRuntime();
     if (this.caddyProc) { try { this.caddyProc.kill(); } catch {} this.caddyProc = null; }
   }
   async deleteSite(name) {
