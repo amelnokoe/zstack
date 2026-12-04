@@ -44,8 +44,9 @@ const VALID_DB = new Set(['sqlite', 'mysql']);
 const PORT_BASE = 19010;
 const HTTP_PORT = Number.parseInt(process.env.ZSTACK_HTTP_PORT || '80', 10);
 const HTTPS_PORT = Number.parseInt(process.env.ZSTACK_HTTPS_PORT || '443', 10);
+const HTTP_ONLY = process.env.ZSTACK_HTTP_ONLY === '1';
 if (!Number.isInteger(HTTP_PORT) || HTTP_PORT < 1 || HTTP_PORT > 65535 || !Number.isInteger(HTTPS_PORT) || HTTPS_PORT < 1 || HTTPS_PORT > 65535) throw new Error('ZStack HTTP/HTTPS port configuration is invalid.');
-function localSiteUrl(domain) { return 'https://' + domain + (HTTPS_PORT === 443 ? '' : ':' + HTTPS_PORT); }
+function localSiteUrl(domain) { return HTTP_ONLY ? 'http://' + domain + (HTTP_PORT === 80 ? '' : ':' + HTTP_PORT) : 'https://' + domain + (HTTPS_PORT === 443 ? '' : ':' + HTTPS_PORT); }
 async function waitForTcpPort(port, timeoutMs = 15000, isAlive = () => true) {
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
@@ -154,13 +155,15 @@ function buildCaddyfile(sites) {
   let out = '{\n  admin off\n  auto_https disable_redirects\n  http_port ' + HTTP_PORT + '\n  https_port ' + HTTPS_PORT + '\n}\n\n';
   out += ':' + HTTP_PORT + ' {\n';
   for (const s of sites) {
-    const matcher = '@site_' + s.name.replace(/-/g, '_') + '_host';
-    out += `  ${matcher} host ${s.domain}\n  redir ${matcher} ${localSiteUrl(s.domain)}{uri} 308\n`;
+    if (!HTTP_ONLY) {
+      const matcher = '@site_' + s.name.replace(/-/g, '_') + '_host';
+      out += `  ${matcher} host ${s.domain}\n  redir ${matcher} ${localSiteUrl(s.domain)}{uri} 308\n`;
+    }
     out += `  redir /${s.name} /${s.name}/ 308\n`;
     out += `  handle_path /${s.name}/* {\n    root * "${path.join(SITES_DIR, s.name).replace(/\\/g, '/')}"\n    php_fastcgi 127.0.0.1:${s.phpPort}\n    file_server\n  }\n`;
   }
   out += '}\n\n';
-  for (const s of sites) {
+  if (!HTTP_ONLY) for (const s of sites) {
     out += `${localSiteUrl(s.domain)} {\n  root * "${path.join(SITES_DIR, s.name).replace(/\\/g, '/')}"\n  php_fastcgi 127.0.0.1:${s.phpPort}\n  file_server\n  tls internal\n}\n\n`;
   }
   return out;
@@ -249,7 +252,7 @@ class Engine {
         administrator = String(stdout).trim().toLowerCase() === 'true';
       } catch { administrator = false; }
     }
-    const ports = await Promise.all([HTTP_PORT, HTTPS_PORT].map(port => new Promise(resolve => {
+    const ports = await Promise.all((HTTP_ONLY ? [HTTP_PORT] : [HTTP_PORT, HTTPS_PORT]).map(port => new Promise(resolve => {
       const server = net.createServer();
       server.once('error', error => resolve({ port, available: false, reason: error.code === 'EADDRINUSE' ? 'Already in use' : error.code === 'EACCES' ? 'Permission required' : error.message }));
       server.once('listening', () => server.close(() => resolve({ port, available: true, reason: 'Available' })));
