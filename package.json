@@ -1,7 +1,7 @@
 {
   "name": "zstack",
-  "version": "1.10.0",
-  "description": "ZStack — Your Development Workspace. Windows-first PHP development workspace with managed MySQL and WordPress Studio integration.",
+  "version": "1.11.0",
+  "description": "ZStack — compact Windows-first local development workspace with native WordPress provisioning and managed MySQL.",
   "main": "src/main.js",
   "author": "Zynkara Technologies Limited",
   "license": "UNLICENSED",
@@ -10,7 +10,7 @@
     "dev": "electron .",
     "build:win": "node scripts/build-icon.js && electron-builder --win --x64 --publish never",
     "build": "npm run build:win",
-    "test": "node tests/engine-smoke.js && node tests/branding-smoke.js && node tests/mysql-wordpress-smoke.js",
+    "test": "node tests/engine-smoke.js && node tests/branding-smoke.js && node tests/mysql-wordpress-smoke.js && node tests/wordpress-installation-smoke.js",
     "test:mysql-integration": "node tests/mysql-runtime-integration.js"
   },
   "devDependencies": {
