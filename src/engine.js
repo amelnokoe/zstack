@@ -386,7 +386,7 @@ class Engine {
     if (fs.existsSync(existingBinary)) {
       try {
         const installed = await execFileAsync(existingBinary, ['version'], { windowsHide: true, timeout: 15000, maxBuffer: 1024 * 1024 });
-        const installedVersion = String(installed.stdout || installed.stderr || '').match(/v?(\\d+\\.\\d+\\.\\d+)/)?.[1] || '';
+        const installedVersion = String(installed.stdout || installed.stderr || '').match(/v?(\d+\.\d+\.\d+)/)?.[1] || '';
         if (installedVersion === pkg.version) return { installed: true, version: pkg.version, alreadyInstalled: true };
         this.log('Updating managed Caddy from ' + (installedVersion || 'an unknown version') + ' to ' + pkg.version + '.');
       } catch (error) { this.log('Existing Caddy could not be version-checked; replacing it with the verified ' + pkg.version + ' build.'); }
