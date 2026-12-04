@@ -406,9 +406,9 @@ class Engine {
         }
       };
       walkCaddy(staging);
-      const discovered = discoveredFiles.find(file => /^caddy(?:\\.exe)?$/i.test(path.basename(file)))
-        || discoveredFiles.find(file => /caddy.*\\.exe$/i.test(path.basename(file)))
-        || (discoveredFiles.filter(file => /\\.exe$/i.test(file)).length === 1 ? discoveredFiles.find(file => /\\.exe$/i.test(file)) : null);
+      const discovered = discoveredFiles.find(file => /^caddy(?:\.exe)?$/i.test(path.basename(file)))
+        || discoveredFiles.find(file => /caddy.*\.exe$/i.test(path.basename(file)))
+        || (discoveredFiles.filter(file => /\.exe$/i.test(file)).length === 1 ? discoveredFiles.find(file => /\.exe$/i.test(file)) : null);
       if (!discovered) throw new Error('The verified Caddy archive did not contain a recognizable Windows executable. Extracted entries: ' + fs.readdirSync(staging).join(', ') + '. Files: ' + discoveredFiles.map(file => path.relative(staging, file)).slice(0, 30).join(', '));
       const candidate = path.join(staging, 'caddy.exe');
       if (discovered !== candidate) {
