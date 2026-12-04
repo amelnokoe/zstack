@@ -26,7 +26,7 @@ const checks = [
   [engine.includes('safeStorage.encryptString') && engine.includes('safeStorage.decryptString'), 'MySQL administrator password is protected with Electron safeStorage'],
   [engine.includes("'mysqli'") && engine.includes("'pdo_mysql'"), 'PHP MySQL extensions are enabled when available'],
   [main.includes('wordpressStudioStatus') && main.includes('launchWordPressStudio'), 'WordPress Studio app detection and launch are implemented'],
-  [main.includes('https://wordpress.studio/app/'), 'WordPress Studio install action opens the official download page'],
+  [main.includes('https://wordpress.studio/download/'), 'WordPress Studio install action opens the official download page'],
   [preload.includes("ipcRenderer.invoke('mysql:install')") && preload.includes("ipcRenderer.invoke('mysql:start')") && preload.includes("ipcRenderer.invoke('mysql:stop')"), 'MySQL controls use the isolated preload bridge'],
   [preload.includes("ipcRenderer.invoke('wordpress:status')") && preload.includes("ipcRenderer.invoke('wordpress:launch')"), 'WordPress Studio uses the isolated preload bridge'],
   [html.includes('id="mysqlRuntimeRow"') && html.includes('function installMySQL()'), 'MySQL is exposed in Runtime Manager'],
