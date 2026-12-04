@@ -47,7 +47,11 @@ async function wordpressStudioStatus() {
   } catch {}
   try {
     const result = await execFileAsync('where.exe', ['studio'], { windowsHide: true, timeout: 5000, maxBuffer: 1024 * 1024 });
-    cli = String(result.stdout || '').split(/\r?\n/).map(value => value.trim()).find(Boolean) || null;
+    const candidate = String(result.stdout || '').split(/\r?\n/).map(value => value.trim()).find(Boolean) || null;
+    if (candidate) {
+      const help = await execFileAsync(candidate, ['--help'], { windowsHide: true, timeout: 10000, maxBuffer: 2 * 1024 * 1024 });
+      if (/WordPress Studio|studio create|studio list/i.test(String(help.stdout || '') + String(help.stderr || ''))) cli = candidate;
+    }
   } catch {}
   return { installed: !!(executable || appId || cli), supported: true, executable, appId, cli, launchMethod: executable ? 'desktop' : appId ? 'store' : cli ? 'cli' : null };
 }
