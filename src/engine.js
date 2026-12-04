@@ -26,6 +26,9 @@ const MYSQL_RUNTIME_ROOT = path.join(app.getPath('userData'), 'runtimes', 'mysql
 const MYSQL_DATA_ROOT = path.join(app.getPath('userData'), 'mysql-data');
 const MYSQL_CONFIG = path.join(MYSQL_RUNTIME_ROOT, 'my.ini');
 const MYSQL_SECRET = path.join(app.getPath('userData'), 'mysql-root.enc');
+const WP_CLI_ROOT = path.join(app.getPath('userData'), 'runtimes', 'wp-cli');
+const WP_CLI_VERSION = '3.0.1';
+const WORDPRESS_VERSION = '7.1.5';
 const DB_FILE = path.join(DATA_ROOT, 'zstack.json');
 const HOSTS = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'drivers', 'etc', 'hosts');
 const VALID_PHP = new Set(['8.1', '8.2', '8.3']);
@@ -36,7 +39,7 @@ const PHP_CATALOG = {
   '8.2': { version: '8.2.36', url: 'https://downloads.php.net/~windows/releases/archives/php-8.2.36-nts-Win32-vs16-x64.zip', sha256: '0b541b7e9db3c55b9324f3f1f30f084a340657d1b57ca4f7a3acaca6b2e8a799', channel: 'Security support' },
   '8.3': { version: '8.3.37', url: 'https://downloads.php.net/~windows/releases/archives/php-8.3.37-nts-Win32-vs16-x64.zip', sha256: '38808a798485e1c0938dfcce7e942131415fc6c7834f83a5a85a4c4edb5539d6', channel: 'Active support' }
 };
-const VALID_DB = new Set(['sqlite']);
+const VALID_DB = new Set(['sqlite', 'mysql']);
 const PORT_BASE = 19010;
 
 function ensureDir(p) { fs.mkdirSync(p, { recursive: true }); }
@@ -674,20 +677,24 @@ class Engine {
     for (const site of sites) walk(site.path);
     return { totalSites: sites.length, running: sites.filter(s => s.running).length, phpVersions: [...new Set(sites.map(s => s.php))].sort(), totalBytes };
   }
-  async createSite({ name, php = '8.3', dbType = 'sqlite', blueprint = 'blank' }) {
+  async createSite({ name, php = '8.3', dbType = 'sqlite', blueprint = 'blank', domain: requestedDomain }) {
     name = validName(name);
     if (!PHP_CATALOG[String(php)]) throw new Error('Choose PHP 8.2 or 8.3 for new sites. PHP 8.1 is no longer offered for new projects; existing project records and archives are retained for compatibility.');
-    if (!VALID_DB.has(String(dbType).toLowerCase())) throw new Error('SQLite is the supported database in V1. MariaDB support is planned for V2.');
+    dbType = String(dbType || 'sqlite').toLowerCase();
+    if (!VALID_DB.has(dbType)) throw new Error('Choose SQLite or the ZStack-managed MySQL database.');
+    if (dbType === 'mysql' && !this.mysqlStatus().running) throw new Error('Start or install ZStack-managed MySQL before creating a MySQL site.');
     const db = loadDB();
     if (db.sites.some(s => s.name === name)) throw new Error(`A site named "${name}" already exists.`);
     const sitePath = path.join(SITES_DIR, name);
     if (fs.existsSync(sitePath)) throw new Error(`The folder "${name}" already exists. Rename or restore it before creating this site.`);
     ensureDir(sitePath);
     try {
-      const domain = `${name}.local`;
+      const domain = requestedDomain ? String(requestedDomain).trim().toLowerCase() : `${name}.local`;
+      if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.local$/.test(domain)) throw new Error('Use a local domain such as mysite.local.');
+      if (db.sites.some(site => site.domain === domain)) throw new Error('That local domain is already assigned to another site.');
       fs.writeFileSync(path.join(sitePath, 'index.php'), `<?php\n// ZStack project: ${name}\necho '<h1>Hello from ${name}</h1>';\necho '<p>PHP ${php} · ZStack local development</p>';\n`);
-      fs.writeFileSync(path.join(sitePath, 'database.sqlite'), '');
-      const site = { name, domain, php: String(php), dbType: 'sqlite', blueprint: String(blueprint || 'blank'), phpPort: this.allocatePort(db), createdAt: new Date().toISOString() };
+      if (dbType === 'sqlite') fs.writeFileSync(path.join(sitePath, 'database.sqlite'), '');
+      const site = { name, domain, php: String(php), dbType, blueprint: String(blueprint || 'blank'), phpPort: this.allocatePort(db), createdAt: new Date().toISOString(), type: 'php' };
       db.sites.push(site); saveDB(db);
       const host = this.ensureHosts(domain);
       this.writeCaddyfile();
@@ -699,6 +706,88 @@ class Engine {
       try { this.removeHosts(`${name}.local`); } catch {}
       try { fs.rmSync(sitePath, { recursive: true, force: true }); } catch {}
       throw e;
+    }
+  }
+  async fetchHttpsText(url, redirects = 0) {
+    if (redirects > 5 || !String(url).startsWith('https://')) throw new Error('Secure download URL rejected.');
+    return new Promise((resolve, reject) => {
+      const req = https.get(url, { headers: { 'User-Agent': 'ZStack-WordPress-Installer/1.0' } }, response => {
+        if ([301,302,303,307,308].includes(response.statusCode)) { const next = new URL(response.headers.location, url).toString(); response.resume(); return resolve(this.fetchHttpsText(next, redirects + 1)); }
+        if (response.statusCode !== 200) { response.resume(); return reject(new Error('Official WordPress tooling server returned HTTP ' + response.statusCode + '.')); }
+        let body = ''; response.setEncoding('utf8'); response.on('data', chunk => { body += chunk; if (body.length > 1024 * 1024) req.destroy(new Error('Checksum response exceeded its size limit.')); }); response.on('end', () => resolve(body)); response.on('error', reject);
+      });
+      req.setTimeout(30000, () => req.destroy(new Error('Timed out while retrieving the official WP-CLI checksum.'))); req.on('error', reject);
+    });
+  }
+  async ensureWpCli(onProgress = () => {}) {
+    const phar = path.join(WP_CLI_ROOT, 'wp-cli-' + WP_CLI_VERSION + '.phar');
+    if (fs.existsSync(phar)) return phar;
+    ensureDir(WP_CLI_ROOT);
+    const base = 'https://github.com/wp-cli/wp-cli/releases/download/v' + WP_CLI_VERSION + '/wp-cli-' + WP_CLI_VERSION + '.phar';
+    const checksumText = await this.fetchHttpsText(base + '.sha256');
+    const expected = (checksumText.match(/[a-f0-9]{64}/i) || [])[0];
+    if (!expected) throw new Error('The official WP-CLI release did not provide a readable SHA-256 checksum.');
+    const temp = phar + '.download';
+    try {
+      onProgress({ phase: 'wordpress-tooling', percent: 5, message: 'Downloading verified WP-CLI ' + WP_CLI_VERSION + '…' });
+      await this.downloadVerified(base, temp, expected, p => onProgress({ phase: 'wordpress-tooling', percent: p.percent, message: 'Downloading WP-CLI…' }), 'sha256', 100 * 1024 * 1024, 180000);
+      const php = path.join(phpRuntimeDir('8.3'), 'php.exe');
+      if (!fs.existsSync(php)) throw new Error('PHP CLI is missing from the managed PHP runtime.');
+      await execFileAsync(php, [temp, '--info'], { cwd: WP_CLI_ROOT, windowsHide: true, timeout: 30000, maxBuffer: 2 * 1024 * 1024 });
+      fs.renameSync(temp, phar);
+      return phar;
+    } catch (error) { try { fs.rmSync(temp, { force: true }); } catch {} throw error; }
+  }
+  async createWordPressSite(options = {}, onProgress = () => {}) {
+    const name = validName(options.name);
+    const php = String(options.php || '8.3');
+    if (!PHP_CATALOG[php]) throw new Error('Choose PHP 8.2 or PHP 8.3.');
+    const adminUser = String(options.adminUser || 'admin').trim();
+    const adminEmail = String(options.adminEmail || '').trim();
+    const adminPassword = String(options.adminPassword || '');
+    const title = String(options.title || options.name || name).trim();
+    if (!/^[a-zA-Z0-9_.-]{1,60}$/.test(adminUser)) throw new Error('Choose a WordPress administrator username using letters, numbers, dots, underscores or hyphens.');
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(adminEmail)) throw new Error('Enter a valid WordPress administrator email address.');
+    if (adminPassword.length < 12 || adminPassword.length > 128) throw new Error('Use a WordPress administrator password between 12 and 128 characters.');
+    if (!title || title.length > 120) throw new Error('Enter a site title between 1 and 120 characters.');
+    if (process.platform !== 'win32' || process.arch !== 'x64') throw new Error('Native WordPress provisioning currently supports Windows x64 only.');
+    const report = (phase, percent, message) => onProgress({ phase, percent, message });
+    let created = false;
+    let site = null;
+    try {
+      report('runtimes', 2, 'Checking and preparing Caddy, PHP and MySQL…');
+      if (!fs.existsSync(CADDY)) await this.installCaddyRuntime(p => report('caddy-' + p.phase, p.percent, p.message));
+      if (!fs.existsSync(phpExe(php))) await this.installPhpRuntime(php, p => report('php-' + p.phase, p.percent, p.message));
+      if (!this.mysqlStatus().installed) await this.installMySQLRuntime(p => report('mysql-' + p.phase, p.percent, p.message));
+      if (!this.mysqlStatus().running) await this.startMySQLRuntime();
+      report('database', 55, 'Creating a private database and site-specific MySQL user…');
+      const dbName = name.replace(/-/g, '_').slice(0, 24);
+      const credentials = await this.createWordPressDatabase(dbName);
+      report('site', 60, 'Preparing the WordPress site directory and local domain…');
+      site = await this.createSite({ name, php, dbType: 'mysql', blueprint: 'wordpress', domain: options.domain || name + '.local' });
+      created = true;
+      const sitePath = path.join(SITES_DIR, name);
+      const phpCli = path.join(phpRuntimeDir(php), 'php.exe');
+      if (!fs.existsSync(phpCli)) throw new Error('PHP CLI executable is missing from the selected runtime.');
+      const wpCli = await this.ensureWpCli(report);
+      const runWp = async args => execFileAsync(phpCli, [wpCli, ...args, '--path=' + sitePath, '--no-color'], { cwd: sitePath, windowsHide: true, timeout: 300000, maxBuffer: 8 * 1024 * 1024 });
+      report('wordpress-download', 68, 'Downloading and verifying WordPress ' + WORDPRESS_VERSION + ' from WordPress.org…');
+      await runWp(['core', 'download', '--version=' + WORDPRESS_VERSION, '--locale=en_US']);
+      report('wordpress-config', 82, 'Writing the WordPress database configuration…');
+      await runWp(['config', 'create', '--dbname=' + credentials.database, '--dbuser=' + credentials.username, '--dbpass=' + credentials.password, '--dbhost=' + credentials.dbHost, '--dbprefix=wp_', '--skip-check']);
+      report('wordpress-install', 90, 'Installing WordPress and creating the administrator account…');
+      await runWp(['core', 'install', '--url=https://' + site.domain, '--title=' + title, '--admin_user=' + adminUser, '--admin_password=' + adminPassword, '--admin_email=' + adminEmail, '--skip-email']);
+      const installed = loadDB(); const record = installed.sites.find(s => s.name === name);
+      if (record) { record.type = 'wordpress'; record.wordpressVersion = WORDPRESS_VERSION; record.adminUser = adminUser; record.dbName = credentials.database; record.dbHost = credentials.dbHost; saveDB(installed); }
+      report('site-start', 96, 'Starting your new WordPress site…');
+      await this.startSite(name);
+      this.log('Provisioned WordPress ' + WORDPRESS_VERSION + ' site ' + name + ' with PHP ' + php + ' and managed MySQL.');
+      report('complete', 100, 'WordPress is installed and your site is running.');
+      return { ...this.listSites().find(s => s.name === name), hostWarning: site.hostWarning, wordpressVersion: WORDPRESS_VERSION, adminUser, adminUrl: 'https://' + site.domain + '/wp-admin/' };
+    } catch (error) {
+      this.log('WordPress site creation failed for ' + name + ': ' + error.message);
+      if (created && site) { try { await this.stopSite(name); } catch {} try { const db = loadDB(); db.sites = db.sites.filter(s => s.name !== name); saveDB(db); this.removeHosts(site.domain); this.writeCaddyfile(); } catch {} }
+      throw new Error('WordPress installation failed: ' + error.message + (created ? ' The incomplete site folder was preserved for recovery at ' + path.join(SITES_DIR, name) + '.' : ''));
     }
   }
   writeCaddyfile() { const db = loadDB(); fs.writeFileSync(CADDYFILE, buildCaddyfile(db.sites), 'utf8'); }
