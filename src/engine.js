@@ -692,8 +692,10 @@ class Engine {
       const domain = requestedDomain ? String(requestedDomain).trim().toLowerCase() : `${name}.local`;
       if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.local$/.test(domain)) throw new Error('Use a local domain such as mysite.local.');
       if (db.sites.some(site => site.domain === domain)) throw new Error('That local domain is already assigned to another site.');
-      fs.writeFileSync(path.join(sitePath, 'index.php'), `<?php\n// ZStack project: ${name}\necho '<h1>Hello from ${name}</h1>';\necho '<p>PHP ${php} · ZStack local development</p>';\n`);
-      if (dbType === 'sqlite') fs.writeFileSync(path.join(sitePath, 'database.sqlite'), '');
+      if (dbType === 'sqlite') {
+        fs.writeFileSync(path.join(sitePath, 'index.php'), `<?php\n// ZStack project: ${name}\necho '<h1>Hello from ${name}</h1>';\necho '<p>PHP ${php} · ZStack local development</p>';\n`);
+        fs.writeFileSync(path.join(sitePath, 'database.sqlite'), '');
+      }
       const site = { name, domain, php: String(php), dbType, blueprint: String(blueprint || 'blank'), phpPort: this.allocatePort(db), createdAt: new Date().toISOString(), type: 'php' };
       db.sites.push(site); saveDB(db);
       const host = this.ensureHosts(domain);
