@@ -940,7 +940,7 @@ class Engine {
     try { await waitForTcpPort(site.phpPort, 10000, () => proc.exitCode === null && proc.signalCode === null); }
     catch (error) { this.phpProcs.delete(name); try { proc.kill(); } catch {} throw new Error('PHP runtime for ' + name + ' did not become ready: ' + error.message); }
     const current = loadDB(); const currentSite = current.sites.find(item => item.name === name); if (currentSite) { currentSite.autoStart = true; saveDB(current); }
-    if (options.openBrowser !== false) shell.openExternal(`https://${site.domain}`);
+    if (options.openBrowser !== false) shell.openExternal(localSiteUrl(site.domain));
     this.log(`Started site ${name} on PHP ${site.php}.`);
     return { ...site, running: true };
   }
@@ -981,7 +981,7 @@ class Engine {
   openFolder(name) { name = validName(name); return shell.openPath(path.join(SITES_DIR, name)); }
   openSite(name) { name = validName(name); const s = loadDB().sites.find(x => x.name === name); if (!s) throw new Error('Site not found.'); return shell.openExternal(localSiteUrl(s.domain)); }
   openWpAdmin(name) { name = validName(name); const s = loadDB().sites.find(x => x.name === name); if (!s || s.type !== 'wordpress') throw new Error('WordPress site not found.'); return shell.openExternal(localSiteUrl(s.domain) + '/wp-admin/'); }
-  getLanInfo() { const ip = getLanIp(); return { ip, sites: loadDB().sites.map(s => ({ name: s.name, url: `http://${ip}/${s.name}`, local: localSiteUrl(s.domain), running: this.phpProcs.has(s.name) })) }; }
+  getLanInfo() { const ip = getLanIp(); return { ip, sites: loadDB().sites.map(s => ({ name: s.name, url: `http://${ip}:${HTTP_PORT}/${s.name}`, local: localSiteUrl(s.domain), running: this.phpProcs.has(s.name) })) }; }
   async startCloudflare(name) {
     name = validName(name);
     if (!loadDB().sites.some(s => s.name === name)) throw new Error('Site not found.');
