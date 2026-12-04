@@ -609,7 +609,8 @@ class Engine {
       report('extract', 0, 'Extracting MySQL Server…');
       const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
       await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', 'Expand-Archive -LiteralPath ' + quote(archive) + ' -DestinationPath ' + quote(staging) + ' -Force'], { windowsHide: true, timeout: 600000, maxBuffer: 10 * 1024 * 1024 });
-      const extracted = path.join(staging, 'mysql-' + MYSQL_CATALOG.version + '-winx64');
+      const extracted = fs.existsSync(path.join(staging, 'bin', 'mysqld.exe')) ? staging : fs.readdirSync(staging).map(name => path.join(staging, name)).find(folder => fs.existsSync(path.join(folder, 'bin', 'mysqld.exe')));
+      if (!extracted) throw new Error('The MySQL archive did not contain a recognizable Windows server folder.');
       const candidate = path.join(extracted, 'bin', 'mysqld.exe');
       if (!fs.existsSync(candidate) || !fs.existsSync(path.join(extracted, 'bin', 'mysql.exe'))) throw new Error('The verified MySQL archive is missing the expected server or client executables.');
       report('validate', 0, 'Validating MySQL server version…');
