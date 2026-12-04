@@ -46,7 +46,7 @@ With MySQL installed and running, use **MySQL database for WordPress** in Runtim
 
 Use the displayed values in the WordPress site's **wp-config.php**. The database host is **127.0.0.1:3307**. Keep the credentials private.
 
-The MySQL archive is checked against the MD5 checksum published on the official MySQL download page and the extracted server executable is version-validated. MySQL's download page also provides a detached GPG signature; this release does not yet automate GPG signature verification.
+The MySQL archive is downloaded directly from the official MySQL CDN and checked against a pinned SHA-256 value recorded in the maintained Chocolatey package manifest plus the MD5 checksum published on MySQL's download page. The extracted server executable is version-validated. MySQL also provides a detached GPG signature; this release does not yet automate GPG signature verification.
 
 ## WordPress Studio integration
 
