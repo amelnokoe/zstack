@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('zstack', Object.freeze({
   installMySQL: () => ipcRenderer.invoke('mysql:install'),
   startMySQL: () => ipcRenderer.invoke('mysql:start'),
   stopMySQL: () => ipcRenderer.invoke('mysql:stop'),
+  createWordPressDatabase: name => ipcRenderer.invoke('mysql:create-wordpress-db', name),
   wordpressStatus: () => ipcRenderer.invoke('wordpress:status'),
   installWordPressStudio: () => ipcRenderer.invoke('wordpress:install'),
   launchWordPressStudio: () => ipcRenderer.invoke('wordpress:launch'),
