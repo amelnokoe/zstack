@@ -396,17 +396,20 @@ class Engine {
       const psQuote = value => `'${String(value).replace(/'/g, "''")}'`;
       onProgress({ phase: 'extract', percent: 0, message: 'Extracting Caddy…' });
       await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `Expand-Archive -LiteralPath ${psQuote(archive)} -DestinationPath ${psQuote(staging)} -Force`], { windowsHide: true, maxBuffer: 10 * 1024 * 1024 });
-      const findCaddy = (folder, depth = 0) => {
-        if (depth > 5) return null;
+      const discoveredFiles = [];
+      const walkCaddy = (folder, depth = 0) => {
+        if (depth > 8) return;
         for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
           const full = path.join(folder, entry.name);
-          if (entry.isFile() && entry.name.toLowerCase() === 'caddy.exe') return full;
-          if (entry.isDirectory()) { const found = findCaddy(full, depth + 1); if (found) return found; }
+          if (entry.isDirectory()) walkCaddy(full, depth + 1);
+          else if (entry.isFile()) discoveredFiles.push(full);
         }
-        return null;
       };
-      const discovered = findCaddy(staging);
-      if (!discovered) throw new Error('The verified Caddy archive did not contain caddy.exe.');
+      walkCaddy(staging);
+      const discovered = discoveredFiles.find(file => /^caddy(?:\\.exe)?$/i.test(path.basename(file)))
+        || discoveredFiles.find(file => /caddy.*\\.exe$/i.test(path.basename(file)))
+        || (discoveredFiles.filter(file => /\\.exe$/i.test(file)).length === 1 ? discoveredFiles.find(file => /\\.exe$/i.test(file)) : null);
+      if (!discovered) throw new Error('The verified Caddy archive did not contain a recognizable Windows executable. Extracted entries: ' + fs.readdirSync(staging).join(', ') + '. Files: ' + discoveredFiles.map(file => path.relative(staging, file)).slice(0, 30).join(', '));
       const candidate = path.join(staging, 'caddy.exe');
       if (discovered !== candidate) {
         fs.copyFileSync(discovered, candidate);
