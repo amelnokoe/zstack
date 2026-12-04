@@ -863,7 +863,7 @@ class Engine {
       report('wordpress-config', 82, 'Writing the WordPress database configuration…');
       await runWp(['config', 'create', '--dbname=' + credentials.database, '--dbuser=' + credentials.username, '--dbpass=' + credentials.password, '--dbhost=' + credentials.dbHost, '--dbprefix=wp_', '--skip-check']);
       report('wordpress-install', 90, 'Installing WordPress and creating the administrator account…');
-      await runWp(['core', 'install', '--url=https://' + site.domain, '--title=' + title, '--admin_user=' + adminUser, '--admin_password=' + adminPassword, '--admin_email=' + adminEmail, '--skip-email']);
+      await runWp(['core', 'install', '--url=' + localSiteUrl(site.domain), '--title=' + title, '--admin_user=' + adminUser, '--admin_password=' + adminPassword, '--admin_email=' + adminEmail, '--skip-email']);
       const installed = loadDB(); const record = installed.sites.find(s => s.name === name);
       if (record) { record.type = 'wordpress'; record.wordpressVersion = WORDPRESS_VERSION; record.adminUser = adminUser; record.dbName = credentials.database; record.dbHost = credentials.dbHost; saveDB(installed); }
       report('site-start', 96, 'Starting your new WordPress site…');
