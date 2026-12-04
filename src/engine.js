@@ -64,6 +64,20 @@ async function waitForTcpPort(port, timeoutMs = 15000, isAlive = () => true) {
   }
   throw new Error('Timed out waiting for local service port ' + port + ' to become ready.');
 }
+async function waitForTcpPortClosed(port, timeoutMs = 10000) {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    const open = await new Promise(resolve => {
+      const socket = net.createConnection({ host: '127.0.0.1', port });
+      socket.once('connect', () => { socket.destroy(); resolve(true); });
+      socket.once('error', () => resolve(false));
+      socket.setTimeout(500, () => { socket.destroy(); resolve(true); });
+    });
+    if (!open) return true;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw new Error('Timed out waiting for previous local service listener on port ' + port + ' to close.');
+}
 
 function ensureDir(p) { fs.mkdirSync(p, { recursive: true }); }
 function validName(value) {
@@ -913,7 +927,17 @@ class Engine {
   writeCaddyfile() { const db = loadDB(); fs.writeFileSync(CADDYFILE, buildCaddyfile(db.sites), 'utf8'); }
   async reloadCaddy() {
     this.writeCaddyfile();
-    if (this.caddyProc) { try { this.caddyProc.kill(); } catch {} this.caddyProc = null; await new Promise(r => setTimeout(r, 300)); }
+    if (this.caddyProc) {
+      const previous = this.caddyProc;
+      this.caddyProc = null;
+      await new Promise((resolve, reject) => {
+        if (previous.exitCode !== null || previous.signalCode !== null) return resolve();
+        const timer = setTimeout(() => reject(new Error('The previous Caddy process did not exit cleanly.')), 10000);
+        previous.once('exit', () => { clearTimeout(timer); resolve(); });
+        try { previous.kill(); } catch (error) { clearTimeout(timer); reject(error); }
+      });
+      await Promise.all([waitForTcpPortClosed(HTTP_PORT), waitForTcpPortClosed(HTTPS_PORT)]);
+    }
     if (!fs.existsSync(CADDY)) throw new Error('Caddy runtime is missing. Add caddy.exe to the ZStack bin folder.');
     const proc = spawn(CADDY, ['run', '--config', CADDYFILE, '--adapter', 'caddyfile'], { cwd: DATA_ROOT, windowsHide: true });
     this.caddyProc = proc; this.caddyReady = false;
