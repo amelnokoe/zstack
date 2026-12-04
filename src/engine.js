@@ -719,7 +719,7 @@ class Engine {
       req.setTimeout(30000, () => req.destroy(new Error('Timed out while retrieving the official WP-CLI checksum.'))); req.on('error', reject);
     });
   }
-  async ensureWpCli(onProgress = () => {}) {
+  async ensureWpCli(phpMajor = '8.3', onProgress = () => {}) {
     const phar = path.join(WP_CLI_ROOT, 'wp-cli-' + WP_CLI_VERSION + '.phar');
     if (fs.existsSync(phar)) return phar;
     ensureDir(WP_CLI_ROOT);
@@ -731,7 +731,7 @@ class Engine {
     try {
       onProgress({ phase: 'wordpress-tooling', percent: 5, message: 'Downloading verified WP-CLI ' + WP_CLI_VERSION + '…' });
       await this.downloadVerified(base, temp, expected, p => onProgress({ phase: 'wordpress-tooling', percent: p.percent, message: 'Downloading WP-CLI…' }), 'sha256', 100 * 1024 * 1024, 180000);
-      const php = path.join(phpRuntimeDir('8.3'), 'php.exe');
+      const php = path.join(phpRuntimeDir(phpMajor), 'php.exe');
       if (!fs.existsSync(php)) throw new Error('PHP CLI is missing from the managed PHP runtime.');
       await execFileAsync(php, [temp, '--info'], { cwd: WP_CLI_ROOT, windowsHide: true, timeout: 30000, maxBuffer: 2 * 1024 * 1024 });
       fs.renameSync(temp, phar);
@@ -769,7 +769,7 @@ class Engine {
       const sitePath = path.join(SITES_DIR, name);
       const phpCli = path.join(phpRuntimeDir(php), 'php.exe');
       if (!fs.existsSync(phpCli)) throw new Error('PHP CLI executable is missing from the selected runtime.');
-      const wpCli = await this.ensureWpCli(report);
+      const wpCli = await this.ensureWpCli(php, report);
       const runWp = async args => execFileAsync(phpCli, [wpCli, ...args, '--path=' + sitePath, '--no-color'], { cwd: sitePath, windowsHide: true, timeout: 300000, maxBuffer: 8 * 1024 * 1024 });
       report('wordpress-download', 68, 'Downloading and verifying WordPress ' + WORDPRESS_VERSION + ' from WordPress.org…');
       await runWp(['core', 'download', '--version=' + WORDPRESS_VERSION, '--locale=en_US']);
@@ -814,11 +814,12 @@ class Engine {
     this.caddyReady = true;
     return true;
   }
-  async startSite(name) {
+  async startSite(name, options = {}) {
     name = validName(name);
     const db = loadDB(), site = db.sites.find(s => s.name === name);
     if (!site) throw new Error('Site not found in the ZStack registry.');
     if (this.phpProcs.has(name)) return { ...site, running: true };
+    if (site.dbType === 'mysql' && !this.mysqlStatus().running) await this.startMySQLRuntime();
     const exe = phpExe(site.php);
     if (!fs.existsSync(exe)) throw new Error(`PHP ${site.php} runtime is missing. Install it from Runtime Manager first.`);
     if (!this.caddyProc || !this.caddyReady) await this.reloadCaddy();
@@ -831,7 +832,8 @@ class Engine {
     this.phpProcs.set(name, proc);
     await new Promise(r => setTimeout(r, 350));
     if (proc.exitCode !== null) { this.phpProcs.delete(name); throw new Error(`PHP runtime for ${name} stopped during startup. Check its PHP configuration and logs.`); }
-    shell.openExternal(`https://${site.domain}`);
+    const current = loadDB(); const currentSite = current.sites.find(item => item.name === name); if (currentSite) { currentSite.autoStart = true; saveDB(current); }
+    if (options.openBrowser !== false) shell.openExternal(`https://${site.domain}`);
     this.log(`Started site ${name} on PHP ${site.php}.`);
     return { ...site, running: true };
   }
@@ -839,9 +841,17 @@ class Engine {
     name = validName(name);
     const proc = this.phpProcs.get(name);
     if (proc) { try { proc.kill(); } catch {} this.phpProcs.delete(name); this.log(`Stopped site ${name}.`); }
+    const db = loadDB(); const site = db.sites.find(item => item.name === name); if (site) { site.autoStart = false; saveDB(db); }
     return true;
   }
+  async restoreLastSession() {
+    const names = loadDB().sites.filter(site => site.autoStart).map(site => site.name);
+    for (const name of names) { try { await this.startSite(name, { openBrowser: false }); } catch (error) { this.log('Could not restore ' + name + ' from the previous session: ' + error.message); } }
+    return { restored: names.length };
+  }
   async stopAll() {
+    const running = new Set(this.phpProcs.keys());
+    if (running.size) { const db = loadDB(); for (const site of db.sites) if (running.has(site.name)) site.autoStart = true; saveDB(db); }
     for (const proc of this.phpProcs.values()) { try { proc.kill(); } catch {} }
     this.phpProcs.clear();
     if (this.cfProc) { try { this.cfProc.kill(); } catch {} this.cfProc = null; }
@@ -863,6 +873,7 @@ class Engine {
   }
   openFolder(name) { name = validName(name); return shell.openPath(path.join(SITES_DIR, name)); }
   openSite(name) { name = validName(name); const s = loadDB().sites.find(x => x.name === name); if (!s) throw new Error('Site not found.'); return shell.openExternal(`https://${s.domain}`); }
+  openWpAdmin(name) { name = validName(name); const s = loadDB().sites.find(x => x.name === name); if (!s || s.type !== 'wordpress') throw new Error('WordPress site not found.'); return shell.openExternal(`https://${s.domain}/wp-admin/`); }
   getLanInfo() { const ip = getLanIp(); return { ip, sites: loadDB().sites.map(s => ({ name: s.name, url: `http://${ip}/${s.name}`, local: `https://${s.domain}`, running: this.phpProcs.has(s.name) })) }; }
   async startCloudflare(name) {
     name = validName(name);
