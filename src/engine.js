@@ -358,9 +358,34 @@ class Engine {
       onProgress({ phase: 'verify', percent: 100, message: 'Package checksum verified.' });
       const psQuote = value => `'${String(value).replace(/'/g, "''")}'`;
       onProgress({ phase: 'extract', percent: 0, message: 'Extracting PHP runtime…' });
-      await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `Expand-Archive -LiteralPath ${psQuote(archive)} -DestinationPath ${psQuote(staging)} -Force`], { windowsHide: true, maxBuffer: 10 * 1024 * 1024 });
+      try {
+        await execFileAsync('tar.exe', ['-xf', archive, '-C', staging], { windowsHide: true, timeout: 300000, maxBuffer: 10 * 1024 * 1024 });
+      } catch (tarError) {
+        this.log('Windows tar extraction failed; trying PowerShell Expand-Archive: ' + tarError.message);
+        await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `Expand-Archive -LiteralPath ${psQuote(archive)} -DestinationPath ${psQuote(staging)} -Force`], { windowsHide: true, timeout: 300000, maxBuffer: 10 * 1024 * 1024 });
+      }
+      const phpFiles = [];
+      const findPhp = (folder, depth = 0) => {
+        if (depth > 8) return null;
+        for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+          const full = path.join(folder, entry.name);
+          let stat; try { stat = fs.statSync(full); } catch { continue; }
+          if (stat.isDirectory()) { const found = findPhp(full, depth + 1); if (found) return found; }
+          else if (stat.isFile()) phpFiles.push(full);
+        }
+        return null;
+      };
+      const discoveredPhpCgi = findPhp(staging) || phpFiles.find(file => path.basename(file).toLowerCase() === 'php-cgi.exe');
+      if (!discoveredPhpCgi) throw new Error('The verified PHP archive did not contain php-cgi.exe. Extracted entries: ' + fs.readdirSync(staging).join(', ') + '. Files: ' + phpFiles.map(file => path.relative(staging, file)).slice(0, 30).join(', '));
+      const phpRoot = path.dirname(discoveredPhpCgi);
+      if (phpRoot !== staging) {
+        const normalized = staging + '.normalized';
+        fs.renameSync(phpRoot, normalized);
+        fs.rmSync(staging, { recursive: true, force: true });
+        fs.renameSync(normalized, staging);
+      }
       const candidate = path.join(staging, 'php-cgi.exe');
-      if (!fs.existsSync(candidate)) throw new Error('The verified PHP archive did not contain php-cgi.exe. Installation was cancelled.');
+      if (!fs.existsSync(candidate) || !fs.existsSync(path.join(staging, 'php.exe'))) throw new Error('The verified PHP archive is missing php-cgi.exe or php.exe after normalization.');
       onProgress({ phase: 'validate', percent: 0, message: 'Checking PHP executable…' });
       const check = await execFileAsync(candidate, ['-v'], { windowsHide: true, timeout: 15000, maxBuffer: 1024 * 1024 });
       if (!String(check.stdout || check.stderr).includes(pkg.version)) throw new Error(`PHP executable version check failed. Expected ${pkg.version}.`);
