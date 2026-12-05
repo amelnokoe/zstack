@@ -176,8 +176,6 @@ function buildCaddyfile(sites) {
     } else {
       out += `  redir ${matcher} ${localSiteUrl(s.domain)}{uri} 308\n`;
     }
-    out += `  redir /${s.name} /${s.name}/ 308\n`;
-    out += `  handle_path /${s.name}/* {\n    root * "${path.join(SITES_DIR, s.name).replace(/\\/g, '/')}"\n    php_fastcgi 127.0.0.1:${s.phpPort}\n    file_server\n  }\n`;
   }
   out += '}\n\n';
   if (!HTTP_ONLY) for (const s of sites) {
@@ -201,7 +199,7 @@ class Engine {
   }
   listSites() {
     const db = loadDB();
-    return db.sites.map(s => ({ ...s, running: this.phpProcs.has(s.name), path: path.join(SITES_DIR, s.name) }));
+    return db.sites.map(s => ({ ...s, running: this.phpProcs.has(s.name), path: path.join(SITES_DIR, s.name), url: localSiteUrl(s.domain) }));
   }
   allocatePort(db) {
     const used = new Set(db.sites.map(s => Number(s.phpPort)));
@@ -782,8 +780,12 @@ class Engine {
     for (const site of sites) walk(site.path);
     return { totalSites: sites.length, running: sites.filter(s => s.running).length, phpVersions: [...new Set(sites.map(s => s.php))].sort(), totalBytes };
   }
-  async createSite({ name, php = '8.3', dbType = 'sqlite', blueprint = 'blank', domain: requestedDomain }) {
+  async createSite({ name, php = '8.3', dbType = 'sqlite', blueprint = 'blank', type = 'php', provisioningWordPress = false, domain: requestedDomain }) {
     name = validName(name);
+    type = String(type || 'php').toLowerCase();
+    if (!['php', 'wordpress'].includes(type)) throw new Error('Choose Blank PHP or WordPress as the project type.');
+    if (type === 'wordpress' && !provisioningWordPress) throw new Error('WordPress projects must be created through the native WordPress installer.');
+    if (type === 'php' && String(blueprint || 'blank').toLowerCase() === 'wordpress') throw new Error('Blank PHP projects cannot use a WordPress blueprint.');
     if (!PHP_CATALOG[String(php)]) throw new Error('Choose PHP 8.2 or 8.3 for new sites. PHP 8.1 is no longer offered for new projects; existing project records and archives are retained for compatibility.');
     dbType = String(dbType || 'sqlite').toLowerCase();
     if (!VALID_DB.has(dbType)) throw new Error('Choose SQLite or the ZStack-managed MySQL database.');
@@ -801,7 +803,7 @@ class Engine {
         fs.writeFileSync(path.join(sitePath, 'index.php'), `<?php\n// ZStack project: ${name}\necho '<h1>Hello from ${name}</h1>';\necho '<p>PHP ${php} · ZStack local development</p>';\n`);
         fs.writeFileSync(path.join(sitePath, 'database.sqlite'), '');
       }
-      const site = { name, domain, php: String(php), dbType, blueprint: String(blueprint || 'blank'), phpPort: this.allocatePort(db), createdAt: new Date().toISOString(), type: 'php' };
+      const site = { name, domain, php: String(php), dbType, blueprint: String(blueprint || 'blank'), phpPort: this.allocatePort(db), createdAt: new Date().toISOString(), type };
       db.sites.push(site); saveDB(db);
       const host = this.ensureHosts(domain);
       this.writeCaddyfile();
@@ -890,7 +892,7 @@ class Engine {
       const dbName = 'zstack_' + crypto.createHash('sha256').update(name).digest('hex').slice(0, 12);
       credentials = await this.createWordPressDatabase(dbName);
       report('site', 60, 'Preparing the WordPress site directory and local domain…');
-      site = await this.createSite({ name, php, dbType: 'mysql', blueprint: 'wordpress', domain });
+      site = await this.createSite({ name, php, dbType: 'mysql', blueprint: 'wordpress', type: 'wordpress', provisioningWordPress: true, domain });
       created = true;
       const sitePath = path.join(SITES_DIR, name);
       const phpCli = path.join(phpRuntimeDir(php), 'php.exe');
