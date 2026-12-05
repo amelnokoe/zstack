@@ -176,6 +176,8 @@ function buildCaddyfile(sites) {
     } else {
       out += `  redir ${matcher} ${localSiteUrl(s.domain)}{uri} 308\n`;
     }
+    out += '  redir /' + s.name + ' /' + s.name + '/ 308\n';
+    out += '  handle_path /' + s.name + '/* {\n    root * "' + path.join(SITES_DIR, s.name).replace(/\\/g, '/') + '"\n    php_fastcgi 127.0.0.1:' + s.phpPort + '\n    file_server\n  }\n';
   }
   out += '}\n\n';
   if (!HTTP_ONLY) for (const s of sites) {
