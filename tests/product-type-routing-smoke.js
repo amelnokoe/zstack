@@ -42,8 +42,8 @@ const Engine = require('../src/engine');
     for (const fragment of ['host melo.local', 'host client-portal.local', '127.0.0.1:19010', '127.0.0.1:19020']) {
       if (!config.includes(fragment)) throw new Error('Caddy host routing is missing ' + fragment);
     }
-    if (config.includes('handle_path /melo/') || config.includes('handle_path /client-portal/')) throw new Error('Legacy shared path-prefix routing is still enabled.');
-    if (config.includes('redir /melo ') || config.includes('redir /client-portal ')) throw new Error('A project is still being redirected through another project path.');
+    if (!config.includes('root *') || !config.includes('handle @site_melo_host') || !config.includes('handle @site_client_portal_host')) throw new Error('Each local domain must have its own host-matched site root.');
+    if (!config.includes('handle_path /melo/*') || !config.includes('handle_path /client-portal/*')) throw new Error('LAN preview routes were not preserved.');
     console.log('PASS: Blank PHP type persistence, WordPress provisioning guard, independent canonical URLs and host-based routing for multiple sites.');
   } finally {
     Module._load = originalLoad;
