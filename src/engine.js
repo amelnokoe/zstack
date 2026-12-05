@@ -397,8 +397,7 @@ class Engine {
       this.log(`Downloading official PHP ${pkg.version} Windows x64 NTS package.`);
       onProgress({ phase: 'download', percent: 0, message: `Downloading PHP ${pkg.version}…` });
       const result = await this.downloadVerified(pkg.url, archive, pkg.sha256, onProgress);
-      this.log(`Verified PHP ${pkg.version} package SHA-256: ${result.sha256}.`);
-      onProgress({ phase: 'verify', percent: 100, message: 'Package checksum verified.' });
+      this.log(`Verified PHP ${pkg.version} package SHA-256: ${result.sha256}.`);      onProgress({ phase: 'verify', percent: 100, message: 'Package checksum verified.' });
       const psQuote = value => `'${String(value).replace(/'/g, "''")}'`;
       onProgress({ phase: 'extract', percent: 0, message: 'Extracting PHP runtime…' });
       try {
@@ -761,10 +760,10 @@ class Engine {
     const proc = this.mysqlProc;
     if (!proc) return true;
     try { await this.runMysqlCli('SHUTDOWN;', this.mysqlSecret()); } catch {}
-    if (proc.exitCode === null) {
-      await Promise.race([new Promise(resolve => proc.once('exit', resolve)), new Promise(resolve => setTimeout(resolve, 12000))]);
+    if (proc.exitCode === null && proc.signalCode === null) {
+      const closed = new Promise(resolve => proc.once('close', resolve));
+      await Promise.race([closed, new Promise((_, reject) => setTimeout(() => reject(new Error('MySQL did not close cleanly; its runtime files must remain in place.')), 15000))]);
     }
-    if (proc.exitCode === null) { try { proc.kill(); } catch {} }
     if (this.mysqlProc === proc) this.mysqlProc = null;
     this.log('Stopped ZStack-managed MySQL.');
     return true;
@@ -797,8 +796,7 @@ class Engine {
     const sitePath = path.join(SITES_DIR, name);
     if (fs.existsSync(sitePath)) throw new Error(`The folder "${name}" already exists. Rename or restore it before creating this site.`);
     ensureDir(sitePath);
-    try {
-      const domain = requestedDomain ? String(requestedDomain).trim().toLowerCase() : `${name}.local`;
+    try {      const domain = requestedDomain ? String(requestedDomain).trim().toLowerCase() : `${name}.local`;
       if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.local$/.test(domain)) throw new Error('Use a local domain such as mysite.local.');
       if (db.sites.some(site => site.domain === domain)) throw new Error('That local domain is already assigned to another site.');
       if (dbType === 'sqlite') {
@@ -896,6 +894,10 @@ class Engine {
       report('site', 60, 'Preparing the WordPress site directory and local domain…');
       site = await this.createSite({ name, php, dbType: 'mysql', blueprint: 'wordpress', type: 'wordpress', provisioningWordPress: true, domain });
       created = true;
+      // Bring the per-site FastCGI backend online before WP-CLI performs
+      // installation work. Caddy can receive requests during provisioning;
+      // starting PHP here prevents transient 502 responses on new sites.
+      await this.startSite(name, { openBrowser: false });
       const sitePath = path.join(SITES_DIR, name);
       const phpCli = path.join(phpRuntimeDir(php), 'php.exe');
       if (!fs.existsSync(phpCli)) throw new Error('PHP CLI executable is missing from the selected runtime.');
@@ -984,7 +986,16 @@ class Engine {
   async stopSite(name) {
     name = validName(name);
     const proc = this.phpProcs.get(name);
-    if (proc) { try { proc.kill(); } catch {} this.phpProcs.delete(name); this.log(`Stopped site ${name}.`); }
+    if (proc) {
+      if (proc.exitCode === null && proc.signalCode === null) {
+        const closed = new Promise(resolve => proc.once('close', resolve));
+        try { proc.kill(); } catch (error) { this.log(`PHP ${name} stop signal warning: ${error.message}`); }
+        await Promise.race([closed, new Promise((_, reject) => setTimeout(() => reject(new Error(`PHP process for ${name} did not close cleanly; runtime files were left untouched.`)), 15000))]);
+      }
+      if (this.phpProcs.get(name) === proc) this.phpProcs.delete(name);
+      await waitForTcpPortClosed(loadDB().sites.find(item => item.name === name)?.phpPort, 5000).catch(() => {});
+      this.log(`Stopped site ${name}; PHP process has closed.`);
+    }
     const db = loadDB(); const site = db.sites.find(item => item.name === name); if (site) { site.autoStart = false; saveDB(db); }
     return true;
   }
@@ -996,11 +1007,34 @@ class Engine {
   async stopAll() {
     const running = new Set(this.phpProcs.keys());
     if (running.size) { const db = loadDB(); for (const site of db.sites) if (running.has(site.name)) site.autoStart = true; saveDB(db); }
-    for (const proc of this.phpProcs.values()) { try { proc.kill(); } catch {} }
-    this.phpProcs.clear();
-    if (this.cfProc) { try { this.cfProc.kill(); } catch {} this.cfProc = null; }
+    const phpProcesses = [...this.phpProcs.entries()];
+    await Promise.all(phpProcesses.map(async ([name, proc]) => {
+      if (proc.exitCode === null && proc.signalCode === null) {
+        const closed = new Promise(resolve => proc.once('close', resolve));
+        try { proc.kill(); } catch (error) { this.log(`PHP ${name} shutdown warning: ${error.message}`); }
+        await Promise.race([closed, new Promise((_, reject) => setTimeout(() => reject(new Error(`PHP process for ${name} did not close; its runtime must not be removed.`)), 15000))]);
+      }
+      if (this.phpProcs.get(name) === proc) this.phpProcs.delete(name);
+    }));
+    if (this.cfProc) {
+      const proc = this.cfProc;
+      if (proc.exitCode === null && proc.signalCode === null) {
+        const closed = new Promise(resolve => proc.once('close', resolve));
+        try { proc.kill(); } catch {}
+        await Promise.race([closed, new Promise((_, reject) => setTimeout(() => reject(new Error('Cloudflare Tunnel did not close cleanly.')), 10000))]);
+      }
+      if (this.cfProc === proc) this.cfProc = null;
+    }
     await this.stopMySQLRuntime();
-    if (this.caddyProc) { try { this.caddyProc.kill(); } catch {} this.caddyProc = null; }
+    if (this.caddyProc) {
+      const proc = this.caddyProc;
+      if (proc.exitCode === null && proc.signalCode === null) {
+        const closed = new Promise(resolve => proc.once('close', resolve));
+        try { proc.kill(); } catch {}
+        await Promise.race([closed, new Promise((_, reject) => setTimeout(() => reject(new Error('Caddy did not close cleanly.')), 10000))]);
+      }
+      if (this.caddyProc === proc) this.caddyProc = null;
+    }
   }
   async deleteSite(name) {
     name = validName(name); await this.stopSite(name);
