@@ -1103,4 +1103,6 @@ class Engine {
   }
 }
 Engine.validateArchiveListing = validateArchiveListing;
+Engine.buildCaddyfile = buildCaddyfile;
+Engine.localSiteUrl = localSiteUrl;
 module.exports = Engine;
