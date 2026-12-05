@@ -93,6 +93,15 @@ const Engine = require('../src/engine');
       adminPassword: 'ZStack-CI-Strong-Password-2026!'
     });
     if (firstSite.phpPort === secondSite.phpPort || firstSite.dbName === secondSite.dbName) throw new Error('Multiple WordPress sites shared a PHP port or database.');
+    const secondPath = path.join(workspace, 'sites', 'zstack-ci-wordpress-two');
+    await wp(secondPath, ['core', 'is-installed']);
+    const secondDbUrl = await wp(secondPath, ['option', 'get', 'siteurl']);
+    if (String(secondDbUrl.stdout).trim() !== 'http://zstack-ci-wordpress-two.local:18080') throw new Error('Second WordPress site URL is incorrect: ' + secondDbUrl.stdout);
+    const secondHomeStatus = await requestLocal(secondSite.domain, '/');
+    if (secondHomeStatus !== 200) throw new Error('The second local WordPress homepage did not respond successfully. HTTP ' + secondHomeStatus);
+    const secondAdminStatus = await requestLocal(secondSite.domain, '/wp-admin/');
+    if (![200, 302].includes(secondAdminStatus)) throw new Error('Second WP Admin did not respond successfully. HTTP ' + secondAdminStatus);
+    console.log('PASS: two WordPress sites serve independent homepage and admin routes with distinct database URLs.');
     await engine.stopSite('zstack-ci-wordpress');
     if (engine.listSites().find(site => site.name === 'zstack-ci-wordpress').running) throw new Error('WordPress site did not stop.');
     await engine.startSite('zstack-ci-wordpress', { openBrowser: false });
