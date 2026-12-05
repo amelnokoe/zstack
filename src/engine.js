@@ -811,7 +811,7 @@ class Engine {
       this.writeCaddyfile();
       if (this.caddyProc) await this.reloadCaddy();
       this.log(`Created site ${name} using PHP ${php}.`);
-      return { ...site, path: sitePath, hostWarning: host.ok ? null : host.message };
+      return { ...site, url: localSiteUrl(site.domain), path: sitePath, hostWarning: host.ok ? null : host.message };
     } catch (e) {
       try { const current = loadDB(); current.sites = current.sites.filter(s => s.name !== name); saveDB(current); } catch {}
       try { this.removeHosts(`${name}.local`); } catch {}
