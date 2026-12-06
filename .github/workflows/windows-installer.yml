@@ -114,7 +114,24 @@ jobs:
         run: |
           $installer = Get-ChildItem -Path dist -Filter 'ZStack-Setup-*-x64.exe' -File | Select-Object -First 1
           if (-not $installer) { throw 'NSIS installer was not produced.' }
-          if ($installer.Length -lt 10MB) { Write-Warning "Installer is unusually small ($($installer.Length) bytes). Confirm runtime downloads are configured for first run." }
+          $packageRoot = Join-Path $PWD 'dist/win-unpacked/resources/bin/packages'
+          if (-not (Test-Path -LiteralPath $packageRoot)) { throw 'Bundled runtime packages were not copied into the Windows application resources.' }
+          $requiredPackages = @(
+            'mysql-8.4.13-winx64.zip',
+            'php-8.2.36-nts-Win32-vs16-x64.zip',
+            'php-8.3.37-nts-Win32-vs16-x64.zip',
+            'caddy_2.11.9_windows_amd64.zip',
+            'wordpress-7.1.5.tar.gz',
+            'wordpress-7.1.5.tar.gz.sha1',
+            'wp-cli-3.0.1.phar',
+            'wp-cli-3.0.1.phar.sha256',
+            'vc_redist.x64.exe'
+          )
+          foreach ($name in $requiredPackages) {
+            if (-not (Test-Path -LiteralPath (Join-Path $packageRoot $name))) { throw "Installer is missing bundled runtime package: $name" }
+          }
+          $packageBytes = (Get-ChildItem -LiteralPath $packageRoot -File | Measure-Object -Property Length -Sum).Sum
+          if ($packageBytes -lt 400MB) { throw "Bundled runtime payload is unexpectedly small: $packageBytes bytes." }
           Get-FileHash $installer.FullName -Algorithm SHA256 | Format-List
           "Installer: $($installer.Name)" | Out-File -FilePath dist/BUILD-RESULT.txt -Encoding utf8
 
