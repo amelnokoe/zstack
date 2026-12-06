@@ -90,6 +90,20 @@ async function waitForTcpPortClosed(port, timeoutMs = 10000) {
 }
 
 function ensureDir(p) { fs.mkdirSync(p, { recursive: true }); }
+function bundledPackage(name) { return path.join(BIN, 'packages', name); }
+async function verifyFileHash(file, expected, algorithm = 'sha256') {
+  if (!fs.existsSync(file)) throw new Error('Bundled runtime package is missing: ' + path.basename(file));
+  const hash = crypto.createHash(algorithm);
+  await new Promise((resolve, reject) => {
+    const input = fs.createReadStream(file);
+    input.on('data', chunk => hash.update(chunk));
+    input.once('error', reject);
+    input.once('end', resolve);
+  });
+  const actual = hash.digest('hex').toLowerCase();
+  if (actual !== String(expected).toLowerCase()) throw new Error('Bundled package checksum mismatch for ' + path.basename(file) + '. Expected ' + expected + ', received ' + actual + '.');
+  return actual;
+}
 function validName(value) {
   const name = String(value || '').trim().toLowerCase();
   if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(name)) throw new Error('Use a site name with lowercase letters, numbers and hyphens only.');
@@ -401,13 +415,23 @@ class Engine {
     if (fs.existsSync(path.join(target, 'php-cgi.exe'))) return { installed: true, version: pkg.version, alreadyInstalled: true };
     ensureDir(PHP_RUNTIME_ROOT);
     const staging = path.join(PHP_RUNTIME_ROOT, `.php-${major}-install-${Date.now()}`);
-    const archive = path.join(PHP_RUNTIME_ROOT, `.php-${major}-${Date.now()}.zip`);
+    const bundledArchive = bundledPackage(`php-${pkg.version}-nts-Win32-vs16-x64.zip`);
+    const useBundled = fs.existsSync(bundledArchive);
+    const archive = useBundled ? bundledArchive : path.join(PHP_RUNTIME_ROOT, `.php-${major}-${Date.now()}.zip`);
     ensureDir(staging);
     try {
-      this.log(`Downloading official PHP ${pkg.version} Windows x64 NTS package.`);
-      onProgress({ phase: 'download', percent: 0, message: `Downloading PHP ${pkg.version}…` });
-      const result = await this.downloadVerified(pkg.url, archive, pkg.sha256, onProgress);
-      this.log(`Verified PHP ${pkg.version} package SHA-256: ${result.sha256}.`);      onProgress({ phase: 'verify', percent: 100, message: 'Package checksum verified.' });      const psQuote = value => `'${String(value).replace(/'/g, "''")}'`;
+      let verifiedHash;
+      if (useBundled) {
+        onProgress({ phase: 'verify', percent: 0, message: `Verifying bundled PHP ${pkg.version}…` });
+        verifiedHash = await verifyFileHash(archive, pkg.sha256);
+        this.log(`Using bundled, checksum-verified PHP ${pkg.version} package (${verifiedHash}).`);
+      } else {
+        this.log(`Downloading official PHP ${pkg.version} Windows x64 NTS package.`);
+        onProgress({ phase: 'download', percent: 0, message: `Downloading PHP ${pkg.version}…` });
+        const result = await this.downloadVerified(pkg.url, archive, pkg.sha256, onProgress);
+        verifiedHash = result.sha256;
+      }
+      this.log(`Verified PHP ${pkg.version} package SHA-256: ${verifiedHash}.`);      onProgress({ phase: 'verify', percent: 100, message: 'Package checksum verified.' });      const psQuote = value => `'${String(value).replace(/'/g, "''")}'`;
       onProgress({ phase: 'extract', percent: 0, message: 'Extracting PHP runtime…' });
       try {
         await execFileAsync('tar.exe', ['-xf', archive, '-C', staging], { windowsHide: true, timeout: 300000, maxBuffer: 10 * 1024 * 1024 });
@@ -450,7 +474,7 @@ class Engine {
       this.log(`PHP ${pkg.version} installation failed: ${error.message}`);
       throw error;
     } finally {
-      try { if (fs.existsSync(archive)) fs.rmSync(archive, { force: true }); } catch {}
+      try { if (!useBundled && fs.existsSync(archive)) fs.rmSync(archive, { force: true }); } catch {}
       try { if (fs.existsSync(staging)) fs.rmSync(staging, { recursive: true, force: true }); } catch {}
     }
   }
@@ -469,13 +493,23 @@ class Engine {
     }
     ensureDir(path.dirname(target));
     const staging = `${target}.install-${Date.now()}`;
-    const archive = path.join(path.dirname(target), `caddy-${pkg.version}-${Date.now()}.zip`);
+    const bundledArchive = bundledPackage(`caddy_${pkg.version}_windows_amd64.zip`);
+    const useBundled = fs.existsSync(bundledArchive);
+    const archive = useBundled ? bundledArchive : path.join(path.dirname(target), `caddy-${pkg.version}-${Date.now()}.zip`);
     ensureDir(staging);
     try {
-      this.log(`Downloading official Caddy ${pkg.version} Windows x64 package.`);
-      onProgress({ phase: 'download', percent: 0, message: `Downloading Caddy ${pkg.version}…` });
-      const result = await this.downloadVerified(pkg.url, archive, pkg.sha256, onProgress, 'sha256');
-      this.log(`Verified Caddy ${pkg.version} package SHA-256: ${result.sha256}.`);
+      let verifiedHash;
+      if (useBundled) {
+        onProgress({ phase: 'verify', percent: 0, message: `Verifying bundled Caddy ${pkg.version}…` });
+        verifiedHash = await verifyFileHash(archive, pkg.sha256);
+        this.log(`Using bundled, checksum-verified Caddy ${pkg.version} package (${verifiedHash}).`);
+      } else {
+        this.log(`Downloading official Caddy ${pkg.version} Windows x64 package.`);
+        onProgress({ phase: 'download', percent: 0, message: `Downloading Caddy ${pkg.version}…` });
+        const result = await this.downloadVerified(pkg.url, archive, pkg.sha256, onProgress, 'sha256');
+        verifiedHash = result.sha256;
+      }
+      this.log(`Verified Caddy ${pkg.version} package SHA-256: ${verifiedHash}.`);
       onProgress({ phase: 'verify', percent: 100, message: 'Caddy package checksum verified.' });
       const psQuote = value => `'${String(value).replace(/'/g, "''")}'`;
       onProgress({ phase: 'extract', percent: 0, message: 'Extracting Caddy…' });
@@ -523,7 +557,7 @@ class Engine {
       this.log(`Caddy installation failed: ${error.message}`);
       throw error;
     } finally {
-      try { if (fs.existsSync(archive)) fs.rmSync(archive, { force: true }); } catch {}
+      try { if (!useBundled && fs.existsSync(archive)) fs.rmSync(archive, { force: true }); } catch {}
       try { if (fs.existsSync(staging)) fs.rmSync(staging, { recursive: true, force: true }); } catch {}
     }
   }
@@ -714,14 +748,25 @@ class Engine {
     }
     ensureDir(path.dirname(MYSQL_RUNTIME_ROOT));
     const staging = path.join(path.dirname(MYSQL_RUNTIME_ROOT), '.mysql-install-' + Date.now());
-    const archive = path.join(os.tmpdir(), 'zstack-mysql-' + Date.now() + '.zip');
+    const bundledArchive = bundledPackage('mysql-8.4.13-winx64.zip');
+    const useBundled = fs.existsSync(bundledArchive);
+    const archive = useBundled ? bundledArchive : path.join(os.tmpdir(), 'zstack-mysql-' + Date.now() + '.zip');
     ensureDir(staging);
     const report = (phase, percent, message) => onProgress({ phase, percent, message });
     try {
-      this.log('Downloading official MySQL Community Server ' + MYSQL_CATALOG.version + ' for Windows x64.');
-      report('download', 0, 'Downloading MySQL Community Server ' + MYSQL_CATALOG.version + '…');
-      const result = await this.downloadVerified(MYSQL_CATALOG.url, archive, MYSQL_CATALOG.sha256, p => report('download', p.percent, 'Downloading MySQL…'), 'sha256', 400 * 1024 * 1024, 900000, { algorithm: 'md5', hash: MYSQL_CATALOG.md5 });
-      this.log('Verified MySQL package against SHA-256 and official MySQL MD5 checksums: ' + result.sha256 + ' / ' + result.md5 + '.');
+      let result;
+      if (useBundled) {
+        report('verify', 0, 'Verifying bundled MySQL Server…');
+        const sha256 = await verifyFileHash(archive, MYSQL_CATALOG.sha256);
+        const md5 = await verifyFileHash(archive, MYSQL_CATALOG.md5, 'md5');
+        result = { sha256, md5 };
+        this.log('Using bundled MySQL package verified against SHA-256 and official MD5 checksums: ' + sha256 + ' / ' + md5 + '.');
+      } else {
+        this.log('Downloading official MySQL Community Server ' + MYSQL_CATALOG.version + ' for Windows x64.');
+        report('download', 0, 'Downloading MySQL Community Server ' + MYSQL_CATALOG.version + '…');
+        result = await this.downloadVerified(MYSQL_CATALOG.url, archive, MYSQL_CATALOG.sha256, p => report('download', p.percent, 'Downloading MySQL…'), 'sha256', 400 * 1024 * 1024, 900000, { algorithm: 'md5', hash: MYSQL_CATALOG.md5 });
+        this.log('Verified MySQL package against SHA-256 and official MySQL MD5 checksums: ' + result.sha256 + ' / ' + result.md5 + '.');
+      }
       report('extract', 0, 'Extracting MySQL Server…');
       const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
       try {
@@ -761,7 +806,7 @@ class Engine {
       this.log('MySQL installation failed: ' + error.message);
       throw error;
     } finally {
-      try { if (fs.existsSync(archive)) fs.rmSync(archive, { force: true }); } catch {}
+      try { if (!useBundled && fs.existsSync(archive)) fs.rmSync(archive, { force: true }); } catch {}
       try { if (fs.existsSync(staging)) fs.rmSync(staging, { recursive: true, force: true }); } catch {}
     }
   }
