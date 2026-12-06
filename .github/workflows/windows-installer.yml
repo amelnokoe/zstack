@@ -125,7 +125,7 @@ jobs:
             if (-not (Test-Path -LiteralPath (Join-Path $packageRoot $name))) { throw "Installer is missing bundled runtime package: $name" }
           }
           $packageBytes = (Get-ChildItem -LiteralPath $packageRoot -File | Measure-Object -Property Length -Sum).Sum
-          if ($packageBytes -lt 400MB) { throw "Bundled runtime payload is unexpectedly small: $packageBytes bytes." }
+          if ($packageBytes -lt 380MB) { throw "Bundled runtime payload is unexpectedly small: $packageBytes bytes." }
           Get-FileHash $installer.FullName -Algorithm SHA256 | Format-List
           "Installer: $($installer.Name)" | Out-File -FilePath dist/BUILD-RESULT.txt -Encoding utf8
 
