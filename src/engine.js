@@ -471,7 +471,7 @@ class Engine {
       preparePhpRuntime(major);
       this.log(`PHP ${pkg.version} installed successfully.`);
       onProgress({ phase: 'complete', percent: 100, message: `PHP ${pkg.version} is ready.` });
-      return { installed: true, version: pkg.version, path: target, sha256: result.sha256 };
+      return { installed: true, version: pkg.version, path: target, sha256: verifiedHash };
     } catch (error) {
       this.log(`PHP ${pkg.version} installation failed: ${error.message}`);
       throw error;
