@@ -1,4 +1,4 @@
-# ZStack 1.12.1 — Your Development Workspace
+# ZStack 1.13.0 — Your Development Workspace
 
 **ZStack by Zynkara Technologies Limited (ZTL)** is a compact, Windows-first local development environment. Local Mode works without an account.
 
