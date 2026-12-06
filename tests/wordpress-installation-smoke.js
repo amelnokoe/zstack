@@ -17,7 +17,7 @@ for (const [name, source] of [['engine',engine],['main',main],['preload',preload
   new vm.Script(source, { filename: name });
 }
 const checks = [
-  [pkg.version === '1.13.0', 'version is 1.13.0'],
+  [pkg.version === '1.13.1', 'version is 1.13.1'],
   [engine.includes("const WP_CLI_VERSION = '3.0.1'") && engine.includes("const WORDPRESS_VERSION = '7.1.5'"), 'official WP-CLI and stable WordPress versions are pinned'],
   [engine.includes('fetchHttpsText') && engine.includes('downloadVerified(base, temp, expected'), 'WP-CLI is downloaded over HTTPS and verified against its published checksum'],
   [engine.includes('createWordPressDatabase(dbName)') && engine.includes("dbType: 'mysql'"), 'each WordPress site provisions its own managed MySQL database/user'],
