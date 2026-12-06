@@ -60,6 +60,7 @@ $phpExe = Join-Path $phpTemp 'php.exe'
 if (-not (Test-Path $phpExe)) { throw 'Bundled PHP CLI was not found while preparing WordPress core.' }
 $wpCore = Join-Path $bin 'wordpress-core'
 if (Test-Path $wpCore) { Remove-Item $wpCore -Recurse -Force }
+New-Item -ItemType Directory -Force -Path $wpCore | Out-Null
 $env:PATH = "$phpTemp;$env:PATH"
 $wpInfo = & $phpExe -d "extension_dir=$phpTemp\ext" -d extension=php_openssl.dll -d extension=php_zip.dll -d extension=php_curl.dll $wpCli --info 2>&1 | Out-String
 if ($wpInfo -notmatch 'WP-CLI version:\s*3\.0\.1') { throw 'Bundled WP-CLI version did not match the pinned 3.0.1 release.' }
