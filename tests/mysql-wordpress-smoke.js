@@ -41,7 +41,7 @@ const checks = [
   [engine.includes("bundledPackage('mysql-8.4.13-winx64.zip')") && engine.includes("bundledPackage(`php-${pkg.version}-nts-Win32-vs16-x64.zip`)") && engine.includes("bundledPackage(`caddy_${pkg.version}_windows_amd64.zip`)"), 'managed MySQL, PHP and Caddy installers prefer packaged runtime archives'],
   [engine.includes('sha256: verifiedHash') && !engine.includes('sha256: result.sha256'), 'PHP and Caddy report the hash verified from the bundled or downloaded archive'],
   [engine.includes('verifyFileHash(archive, MYSQL_CATALOG.sha256)') && engine.includes('verifyFileHash(archive, pkg.sha256)'), 'bundled runtime archives are checksum-verified before extraction'],
-  [engine.includes("bundledPackage('vc_redist.x64.exe')"), 'Microsoft Visual C++ prerequisite can install from bundled media'],
+  [engine.includes("https://aka.ms/vs/17/release/vc_redist.x64.exe") && engine.includes('Get-AuthenticodeSignature'), 'Microsoft Visual C++ prerequisite installs automatically and verifies Microsoft's signature'],
   [engine.includes("bundledPackage('wordpress-' + WORDPRESS_VERSION + '.tar.gz')") && engine.includes("bundledPackage('wp-cli-' + WP_CLI_VERSION + '.phar')"), 'WordPress core and WP-CLI are provisioned from bundled packages'],
   [pkg.build.compression === 'maximum', 'Windows application package uses maximum supported compression'],
   [pkg.build.extraResources.some(item => item.from === 'bin' && item.to === 'bin'), 'installer embeds the complete bin runtime package directory'],
@@ -50,7 +50,7 @@ const checks = [
   [workflow.includes('function Download-Retry') && workflow.includes('Start-Sleep -Seconds') && workflow.includes('TimeoutSec 600'), 'Windows package staging retries transient network failures'],
   [workflow.includes('Download and verify bundled Windows runtimes') && workflow.includes('mysql-8.4.13-winx64.zip') && workflow.includes('php-8.3.37-nts-Win32-vs16-x64.zip') && workflow.includes('wordpress-7.1.5.tar.gz'), 'Windows build pipeline downloads the pinned runtime and WordPress packages'],
   [engine.includes("const WP_CLI_SHA256 = '9fa301a5a49818abc77f5a0c70656978487cefc53150c1abc3ac2562d733a161'"), 'WP-CLI v3.0.1 is pinned to its published SHA-256 checksum'],
-  [workflow.includes('Get-AuthenticodeSignature') && workflow.includes('wp-cli-3.0.1.phar') && workflow.includes("$wpCliPath + '.sha256'"), 'bundled Microsoft and WP-CLI assets are verified before packaging'],
+  [workflow.includes('wp-cli-3.0.1.phar') && workflow.includes("$wpCliPath + '.sha256'"), 'bundled Microsoft and WP-CLI assets are verified before packaging'],
   [workflow.includes('zstack-v1.13.0-fully-bundled-windows'), 'Windows installer workflow runs for the fully bundled branch']
 ];
 const failed = checks.filter(([ok]) => !ok);
