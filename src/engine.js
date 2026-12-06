@@ -914,7 +914,7 @@ class Engine {
     const staging = WORDPRESS_CORE_ROOT + '.download-' + Date.now();
     ensureDir(staging);
     try {
-      const bundledCore = bundledPackage('wordpress-' + WORDPRESS_VERSION + '.zip');
+      const bundledCore = bundledPackage('wordpress-' + WORDPRESS_VERSION + '.tar.gz');
       if (fs.existsSync(bundledCore)) {
         const checksumFile = bundledCore + '.sha1';
         if (!fs.existsSync(checksumFile)) throw new Error('The bundled WordPress checksum file is missing.');
@@ -924,7 +924,7 @@ class Engine {
         onProgress({ phase: 'wordpress-extract', percent: 70, message: 'Extracting bundled WordPress ' + WORDPRESS_VERSION + '…' });
         const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
         try {
-          await execFileAsync('tar.exe', ['-xf', bundledCore, '-C', staging], { windowsHide: true, timeout: 300000, maxBuffer: 8 * 1024 * 1024 });
+          await execFileAsync('tar.exe', ['-xzf', bundledCore, '-C', staging], { windowsHide: true, timeout: 300000, maxBuffer: 8 * 1024 * 1024 });
         } catch (tarError) {
           this.log('Windows tar extraction failed for bundled WordPress; trying PowerShell Expand-Archive: ' + tarError.message);
           await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', 'Expand-Archive -LiteralPath ' + quote(bundledCore) + ' -DestinationPath ' + quote(staging) + ' -Force'], { windowsHide: true, timeout: 300000, maxBuffer: 8 * 1024 * 1024 });
