@@ -64,7 +64,6 @@
       "uninstallerIcon": "assets/zstack.ico",
       "installerHeaderIcon": "assets/zstack.ico"
     },
-    "copyright": "Copyright © 2026 Zynkara Technologies Limited",
-    "compression": "maximum"
+    "copyright": "Copyright © 2026 Zynkara Technologies Limited"
   }
 }
