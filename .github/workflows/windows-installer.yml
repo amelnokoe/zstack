@@ -49,10 +49,25 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $packages = Join-Path $PWD 'bin/packages'
           New-Item -ItemType Directory -Force -Path $packages | Out-Null
+          function Download-Retry([string]$Url, [string]$Target) {
+            for ($attempt = 1; $attempt -le 5; $attempt++) {
+              try {
+                Invoke-WebRequest -Uri $Url -OutFile $Target -UseBasicParsing -TimeoutSec 600
+                if ((Test-Path -LiteralPath $Target) -and (Get-Item -LiteralPath $Target).Length -gt 0) { return }
+                throw "Download returned an empty file: $Url"
+              } catch {
+                Remove-Item -LiteralPath $Target -Force -ErrorAction SilentlyContinue
+                if ($attempt -eq 5) { throw }
+                $delay = [Math]::Min(30, $attempt * 5)
+                Write-Warning "Download attempt $attempt failed for $Url. Retrying in $delay seconds. $($_.Exception.Message)"
+                Start-Sleep -Seconds $delay
+              }
+            }
+          }
           function Get-VerifiedPackage([string]$Url, [string]$Name, [string]$ExpectedSha256) {
             $target = Join-Path $packages $Name
             Write-Host "Downloading $Name"
-            Invoke-WebRequest -Uri $Url -OutFile $target -UseBasicParsing
+            Download-Retry $Url $target
             $actual = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($actual -ne $ExpectedSha256.ToLowerInvariant()) {
               throw "SHA-256 mismatch for $Name. Expected $ExpectedSha256, received $actual"
@@ -63,9 +78,12 @@ jobs:
           Get-VerifiedPackage 'https://downloads.php.net/~windows/releases/archives/php-8.2.36-nts-Win32-vs16-x64.zip' 'php-8.2.36-nts-Win32-vs16-x64.zip' '0b541b7e9db3c55b9324f3f1f30f084a340657d1b57ca4f7a3acaca6b2e8a799'
           Get-VerifiedPackage 'https://downloads.php.net/~windows/releases/archives/php-8.3.37-nts-Win32-vs16-x64.zip' 'php-8.3.37-nts-Win32-vs16-x64.zip' '38808a798485e1c0938dfcce7e942131415fc6c7834f83a5a85a4c4edb5539d6'
           Get-VerifiedPackage 'https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_windows_amd64.zip' 'caddy_2.11.9_windows_amd64.zip' 'ad93112d335ee687100c4c9f11bced16ca590377976b7fe7883882b9e797e472'
-          Invoke-WebRequest -Uri 'https://wordpress.org/wordpress-7.1.5.zip' -OutFile (Join-Path $packages 'wordpress-7.1.5.zip') -UseBasicParsing
+          Download-Retry 'https://wordpress.org/wordpress-7.1.5.zip' (Join-Path $packages 'wordpress-7.1.5.zip')
           $wpShaUrl = 'https://wordpress.org/wordpress-7.1.5.zip.sha1'
-          $wpSha = (Invoke-WebRequest -Uri $wpShaUrl -UseBasicParsing).Content
+          $wpShaPath = Join-Path $packages 'wordpress-7.1.5.zip.sha1.source'
+          Download-Retry $wpShaUrl $wpShaPath
+          $wpSha = Get-Content -LiteralPath $wpShaPath -Raw
+          Remove-Item -LiteralPath $wpShaPath -Force
           $wpExpected = ([regex]::Match($wpSha, '[a-fA-F0-9]{40}')).Value.ToLowerInvariant()
           if (-not $wpExpected) { throw 'WordPress.org did not provide a readable SHA-1 checksum.' }
           $wpActual = (Get-FileHash -LiteralPath (Join-Path $packages 'wordpress-7.1.5.zip') -Algorithm SHA1).Hash.ToLowerInvariant()
@@ -73,12 +91,12 @@ jobs:
           Set-Content -LiteralPath (Join-Path $packages 'wordpress-7.1.5.zip.sha1') -Value $wpExpected -NoNewline
           $wpCliUrl = 'https://github.com/wp-cli/wp-cli/releases/download/v3.0.1/wp-cli-3.0.1.phar'
           $wpCliPath = Join-Path $packages 'wp-cli-3.0.1.phar'
-          Invoke-WebRequest -Uri $wpCliUrl -OutFile $wpCliPath -UseBasicParsing
+          Download-Retry $wpCliUrl $wpCliPath
           $wpCliExpected = '9fa301a5a49818abc77f5a0c70656978487cefc53150c1abc3ac2562d733a161'
           $wpCliActual = (Get-FileHash -LiteralPath $wpCliPath -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($wpCliActual -ne $wpCliExpected) { throw "WP-CLI checksum mismatch. Expected $wpCliExpected, received $wpCliActual" }
           Set-Content -LiteralPath ($wpCliPath + '.sha256') -Value $wpCliExpected -NoNewline
-          Invoke-WebRequest -Uri 'https://aka.ms/vs/17/release/vc_redist.x64.exe' -OutFile (Join-Path $packages 'vc_redist.x64.exe') -UseBasicParsing
+          Download-Retry 'https://aka.ms/vs/17/release/vc_redist.x64.exe' (Join-Path $packages 'vc_redist.x64.exe')
           $vcSignature = Get-AuthenticodeSignature -FilePath (Join-Path $packages 'vc_redist.x64.exe')
           if ($vcSignature.Status -ne 'Valid' -or $vcSignature.SignerCertificate.Subject -notmatch 'Microsoft Corporation') {
             throw 'Bundled Visual C++ Redistributable failed Microsoft Authenticode signature validation.'
