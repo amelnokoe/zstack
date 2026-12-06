@@ -1,12 +1,17 @@
-ZStack runtime folder
+ZStack bundled Windows runtime media
 
-Required before packaging a working Windows app:
-- caddy.exe
-- php-8.1/php-cgi.exe and PHP runtime files (NTS x64)
-- php-8.2/php-cgi.exe and PHP runtime files (NTS x64)
-- php-8.3/php-cgi.exe and PHP runtime files (NTS x64)
+The official Windows installer workflow creates bin/packages during CI and embeds these verified archives inside the NSIS installer:
 
-Optional:
-- cloudflared.exe
+- mysql-8.4.13-winx64.zip
+- php-8.2.36-nts-Win32-vs16-x64.zip
+- php-8.3.37-nts-Win32-vs16-x64.zip
+- caddy_2.11.9_windows_amd64.zip
+- wordpress-7.1.5.zip and its official SHA-1 checksum
+- wp-cli-3.0.1.phar and its pinned SHA-256 checksum
+- vc_redist.x64.exe (Microsoft Authenticode signature is verified)
 
-Use official releases and retain each runtime's license/notice files. PHP NTS builds are required for FastCGI. See the root README for official download references and outstanding Windows validation.
+These large vendor packages are downloaded and verified during the Windows release workflow; they are intentionally not committed to the Git repository.
+
+The application checks bundled packages before extracting them into the user's managed runtime directory. Development builds without bin/packages retain secure HTTPS download fallbacks.
+
+Keep vendor license and notice files with the corresponding packages when redistributing or updating runtime versions.
