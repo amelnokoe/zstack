@@ -17,7 +17,7 @@ for (const [name, source] of [['engine',engine],['main',main],['preload',preload
   new vm.Script(source, { filename: name });
 }
 const checks = [
-  [pkg.version === '1.11.0', 'version is 1.11.0'],
+  [pkg.version === '1.12.1', 'version is 1.12.1'],
   [engine.includes("const WP_CLI_VERSION = '3.0.1'") && engine.includes("const WORDPRESS_VERSION = '7.1.5'"), 'official WP-CLI and stable WordPress versions are pinned'],
   [engine.includes('fetchHttpsText') && engine.includes('downloadVerified(base, temp, expected'), 'WP-CLI is downloaded over HTTPS and verified against its published checksum'],
   [engine.includes('createWordPressDatabase(dbName)') && engine.includes("dbType: 'mysql'"), 'each WordPress site provisions its own managed MySQL database/user'],
@@ -30,7 +30,7 @@ const checks = [
   [html.includes('NATIVE WORDPRESS INSTALLER') && html.includes('id="siteDomain"') && html.includes('id="wpAdminPassword"'), 'guided wizard collects site, domain and WordPress administrator details'],
   [html.includes('onWordPressProgress') && html.includes('wordpressInstallBar'), 'installer progress is visible in the UI'],
   [html.includes('Database</button>') && html.includes('WP Admin'), 'site rows provide database and WP Admin actions'],
-  [html.includes('ZStack 1.11 compact desktop workspace'), 'compact Local-inspired visual system is applied']
+  [html.includes('ZStack 1.12 compact desktop workspace'), 'compact Local-inspired visual system is applied']
 ];
 for (const [ok,label] of checks) console.log((ok?'PASS: ':'FAIL: ')+label);
 if (checks.some(([ok])=>!ok)) process.exit(1);
