@@ -44,7 +44,7 @@ const checks = [
   [engine.includes("bundledPackage('wordpress-' + WORDPRESS_VERSION + '.zip')") && engine.includes("bundledPackage('wp-cli-' + WP_CLI_VERSION + '.phar')"), 'WordPress core and WP-CLI are provisioned from bundled packages'],
   [pkg.build.extraResources.some(item => item.from === 'bin' && item.to === 'bin'), 'installer embeds the complete bin runtime package directory'],
   [workflow.includes('Download and verify bundled Windows runtimes') && workflow.includes('mysql-8.4.13-winx64.zip') && workflow.includes('php-8.3.37-nts-Win32-vs16-x64.zip') && workflow.includes('wordpress-7.1.5.zip'), 'Windows build pipeline downloads the pinned runtime and WordPress packages'],
-  [workflow.includes('Get-AuthenticodeSignature') && workflow.includes('wp-cli-3.0.1.phar.sha256'), 'bundled Microsoft and WP-CLI assets are verified before packaging'],
+  [workflow.includes('Get-AuthenticodeSignature') && workflow.includes('wp-cli-3.0.1.phar') && workflow.includes("$wpCliPath + '.sha256'"), 'bundled Microsoft and WP-CLI assets are verified before packaging'],
   [workflow.includes('zstack-v1.13.0-fully-bundled-windows'), 'Windows installer workflow runs for the fully bundled branch']
 ];
 const failed = checks.filter(([ok]) => !ok);
