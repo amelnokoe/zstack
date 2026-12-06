@@ -882,16 +882,27 @@ class Engine {
     const phar = path.join(WP_CLI_ROOT, 'wp-cli-' + WP_CLI_VERSION + '.phar');
     if (fs.existsSync(phar)) return phar;
     ensureDir(WP_CLI_ROOT);
-    const base = 'https://github.com/wp-cli/wp-cli/releases/download/v' + WP_CLI_VERSION + '/wp-cli-' + WP_CLI_VERSION + '.phar';
-    const checksumText = await this.fetchHttpsText(base + '.sha256');
-    const expected = (checksumText.match(/[a-f0-9]{64}/i) || [])[0];
-    if (!expected) throw new Error('The official WP-CLI release did not provide a readable SHA-256 checksum.');
+    const php = path.join(phpRuntimeDir(phpMajor), 'php.exe');
+    if (!fs.existsSync(php)) throw new Error('PHP CLI is missing from the managed PHP runtime.');
+    const bundledPhar = bundledPackage('wp-cli-' + WP_CLI_VERSION + '.phar');
     const temp = phar + '.download';
     try {
-      onProgress({ phase: 'wordpress-tooling', percent: 5, message: 'Downloading verified WP-CLI ' + WP_CLI_VERSION + '…' });
-      await this.downloadVerified(base, temp, expected, p => onProgress({ phase: 'wordpress-tooling', percent: p.percent, message: 'Downloading WP-CLI…' }), 'sha256', 100 * 1024 * 1024, 180000);
-      const php = path.join(phpRuntimeDir(phpMajor), 'php.exe');
-      if (!fs.existsSync(php)) throw new Error('PHP CLI is missing from the managed PHP runtime.');
+      if (fs.existsSync(bundledPhar)) {
+        const checksumFile = bundledPhar + '.sha256';
+        if (!fs.existsSync(checksumFile)) throw new Error('The bundled WP-CLI checksum file is missing.');
+        const expected = (fs.readFileSync(checksumFile, 'utf8').match(/[a-f0-9]{64}/i) || [])[0];
+        if (!expected) throw new Error('The bundled WP-CLI checksum is invalid.');
+        await verifyFileHash(bundledPhar, expected);
+        fs.copyFileSync(bundledPhar, temp);
+        onProgress({ phase: 'wordpress-tooling', percent: 100, message: 'Using bundled, verified WP-CLI ' + WP_CLI_VERSION + '.' });
+      } else {
+        const base = 'https://github.com/wp-cli/wp-cli/releases/download/v' + WP_CLI_VERSION + '/wp-cli-' + WP_CLI_VERSION + '.phar';
+        const checksumText = await this.fetchHttpsText(base + '.sha256');
+        const expected = (checksumText.match(/[a-f0-9]{64}/i) || [])[0];
+        if (!expected) throw new Error('The official WP-CLI release did not provide a readable SHA-256 checksum.');
+        onProgress({ phase: 'wordpress-tooling', percent: 5, message: 'Downloading verified WP-CLI ' + WP_CLI_VERSION + '…' });
+        await this.downloadVerified(base, temp, expected, p => onProgress({ phase: 'wordpress-tooling', percent: p.percent, message: 'Downloading WP-CLI…' }), 'sha256', 100 * 1024 * 1024, 180000);
+      }
       await execFileAsync(php, [temp, '--info'], { cwd: WP_CLI_ROOT, windowsHide: true, timeout: 30000, maxBuffer: 2 * 1024 * 1024 });
       fs.renameSync(temp, phar);
       return phar;
@@ -903,6 +914,22 @@ class Engine {
     const staging = WORDPRESS_CORE_ROOT + '.download-' + Date.now();
     ensureDir(staging);
     try {
+      const bundledCore = bundledPackage('wordpress-' + WORDPRESS_VERSION + '.zip');
+      if (fs.existsSync(bundledCore)) {
+        const checksumFile = bundledCore + '.sha1';
+        if (!fs.existsSync(checksumFile)) throw new Error('The bundled WordPress checksum file is missing.');
+        const expected = (fs.readFileSync(checksumFile, 'utf8').match(/[a-f0-9]{40}/i) || [])[0];
+        if (!expected) throw new Error('The bundled WordPress checksum is invalid.');
+        await verifyFileHash(bundledCore, expected, 'sha1');
+        onProgress({ phase: 'wordpress-extract', percent: 70, message: 'Extracting bundled WordPress ' + WORDPRESS_VERSION + '…' });
+        const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
+        await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', 'Expand-Archive -LiteralPath ' + quote(bundledCore) + ' -DestinationPath ' + quote(staging) + ' -Force'], { windowsHide: true, timeout: 300000, maxBuffer: 8 * 1024 * 1024 });
+        const wordpressFolder = path.join(staging, 'wordpress');
+        if (!fs.existsSync(path.join(wordpressFolder, 'wp-settings.php')) || !fs.existsSync(path.join(wordpressFolder, 'wp-admin'))) throw new Error('The bundled WordPress archive did not contain the expected installation files.');
+        copyDirectory(wordpressFolder, WORDPRESS_CORE_ROOT);
+        this.log('Extracted bundled, checksum-verified WordPress ' + WORDPRESS_VERSION + ' core for offline site creation.');
+        return WORDPRESS_CORE_ROOT;
+      }
       onProgress({ phase: 'wordpress-download', percent: 70, message: 'Downloading and verifying WordPress ' + WORDPRESS_VERSION + ' from WordPress.org…' });
       await execFileAsync(php, [wpCli, 'core', 'download', '--version=' + WORDPRESS_VERSION, '--locale=en_US', '--path=' + staging, '--no-color'], { cwd: staging, windowsHide: true, timeout: 300000, maxBuffer: 8 * 1024 * 1024 });
       if (!fs.existsSync(path.join(staging, 'wp-settings.php')) || !fs.existsSync(path.join(staging, 'wp-admin'))) throw new Error('The WordPress core archive did not contain the expected installation files.');
