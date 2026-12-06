@@ -1,8 +1,12 @@
-# ZStack 1.13.1 — Your Development Workspace
+# ZStack 1.14.0 — Your Development Workspace
 
 **ZStack by Zynkara Technologies Limited (ZTL)** is a compact, Windows-first local development environment. Local Mode works without an account.
 
-## What's new in 1.13.1
+## What's new in 1.14.0
+
+- WordPress sites include LocalWP-style One-click admin. New sites enable it by default and select the administrator created during setup.
+- Existing WordPress sites can enable or disable the feature and choose any administrator account from site settings.
+- Login uses a per-site secret, short-lived HMAC-signed token and single-use nonce; the WordPress password is never stored by this feature.
 
 - Native WordPress site creation is built into ZStack. WordPress Studio is optional; it is not required to create, install, run or manage WordPress sites.
 - Guided site setup collects the site name/domain, PHP version and WordPress administrator details.
@@ -34,7 +38,7 @@ ZStack then:
 - Creates wp-config.php and runs the WordPress core installer.
 - Starts PHP and Caddy and registers the site as a managed ZStack WordPress site.
 
-The 1.13.1 Windows installer includes the verified PHP 8.2/8.3 packages, Caddy, MySQL, WP-CLI, WordPress core and Microsoft Visual C++ prerequisite. First-site setup can provision these components from local installer resources without downloading them during setup. Optional integrations that connect to external services still require internet access.
+The 1.14.0 Windows installer includes the verified PHP 8.2/8.3 packages, Caddy, MySQL, WP-CLI, WordPress core and Microsoft Visual C++ prerequisite. First-site setup can provision these components from local installer resources without downloading them during setup. Optional integrations that connect to external services still require internet access.
 
 ## Site management
 
@@ -42,7 +46,8 @@ Each site has its own folder, domain, PHP FastCGI port and (for WordPress) datab
 
 - **Start / Stop** controls the site's PHP service. Starting a MySQL-backed WordPress site also starts managed MySQL if needed.
 - **Open Site** opens the local domain.
-- **WP Admin** opens the WordPress dashboard login.
+- **WP Admin** signs into the selected administrator automatically when One-click admin is enabled; otherwise it opens the standard WordPress login page.
+- **Admin settings** controls One-click admin and lets you select the WordPress administrator account.
 - **Database** shows the site's database name and host; its connection credentials are in the site's wp-config.php. Use a MySQL client to inspect the database.
 - **Folder** opens the site directory.
 - Clone, export, import and recoverable delete remain available.
@@ -110,7 +115,7 @@ A successful CI build is not a substitute for end-user acceptance testing. Test 
 
 ## Build with GitHub Actions
 
-Open the repository's Actions tab, choose **Build ZStack Windows Installer**, and run the workflow on branch `zstack-v1.13.1-self-contained-runtime`. Download the Windows installer artifact after the workflow completes successfully.
+Open the repository's Actions tab, choose **Build ZStack Windows Installer**, and run the workflow on branch `zstack-v1.14.0-self-contained-runtime`. Download the Windows installer artifact after the workflow completes successfully.
 
 ## Project security
 
