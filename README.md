@@ -26,7 +26,7 @@
 ZStack then:
 - Prepares the site folder and local domain.
 - Installs missing managed runtimes (Caddy, PHP and MySQL) from checksum-verified packages embedded in the installer.
-- Installs the Microsoft Visual C++ prerequisite from the bundled, Authenticode-verified Microsoft installer when needed.
+- Installs the Microsoft Visual C++ prerequisite automatically when needed, verifying Microsoft's Authenticode signature.
 - Starts MySQL on **127.0.0.1:3307**.
 - Creates a database and a dedicated user for this site.
 - Installs the bundled, checksum-verified WP-CLI Phar.
