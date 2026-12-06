@@ -41,7 +41,7 @@ const checks = [
   [engine.includes("bundledPackage('mysql-8.4.13-winx64.zip')") && engine.includes("bundledPackage(`php-${pkg.version}-nts-Win32-vs16-x64.zip`)") && engine.includes("bundledPackage(`caddy_${pkg.version}_windows_amd64.zip`)"), 'managed MySQL, PHP and Caddy installers prefer packaged runtime archives'],
   [engine.includes('sha256: verifiedHash') && !engine.includes('sha256: result.sha256'), 'PHP and Caddy report the hash verified from the bundled or downloaded archive'],
   [engine.includes('verifyFileHash(archive, MYSQL_CATALOG.sha256)') && engine.includes('verifyFileHash(archive, pkg.sha256)'), 'bundled runtime archives are checksum-verified before extraction'],
-  [engine.includes("https://aka.ms/vs/17/release/vc_redist.x64.exe") && engine.includes('Get-AuthenticodeSignature'), 'Microsoft Visual C++ prerequisite installs automatically and verifies Microsoft's signature'],
+  [engine.includes("https://aka.ms/vs/17/release/vc_redist.x64.exe") && engine.includes('Get-AuthenticodeSignature'), 'Microsoft Visual C++ prerequisite installs automatically and verifies the Microsoft signature'],
   [engine.includes("bundledPackage('wordpress-' + WORDPRESS_VERSION + '.tar.gz')") && engine.includes("bundledPackage('wp-cli-' + WP_CLI_VERSION + '.phar')"), 'WordPress core and WP-CLI are provisioned from bundled packages'],
   [pkg.build.compression === 'maximum', 'Windows application package uses maximum supported compression'],
   [pkg.build.extraResources.some(item => item.from === 'bin' && item.to === 'bin'), 'installer embeds the complete bin runtime package directory'],
