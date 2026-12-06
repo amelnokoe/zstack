@@ -38,7 +38,14 @@ const checks = [
   [html.includes('WP Admin') && html.includes('Database</button>'), 'WordPress sites expose admin and database actions'],
   [html.includes('id="wordPressStudio"') && html.includes('function detectWordPressStudio()') && html.includes('function launchWordPressStudio()'), 'WordPress Studio is integrated into Add-ons'],
   [html.includes('Studio uses SQLite by default'), 'UI explains WordPress Studio database compatibility'],
-  [workflow.includes('zstack-v1.12.1-release-readiness'), 'Windows installer workflow runs for the feature branch']
+  [engine.includes("bundledPackage('mysql-8.4.13-winx64.zip')") && engine.includes("bundledPackage(`php-${pkg.version}-nts-Win32-vs16-x64.zip`)") && engine.includes("bundledPackage(`caddy_${pkg.version}_windows_amd64.zip`)"), 'managed MySQL, PHP and Caddy installers prefer packaged runtime archives'],
+  [engine.includes('verifyFileHash(archive, MYSQL_CATALOG.sha256)') && engine.includes('verifyFileHash(archive, pkg.sha256)'), 'bundled runtime archives are checksum-verified before extraction'],
+  [engine.includes("bundledPackage('vc_redist.x64.exe')"), 'Microsoft Visual C++ prerequisite can install from bundled media'],
+  [engine.includes("bundledPackage('wordpress-' + WORDPRESS_VERSION + '.zip')") && engine.includes("bundledPackage('wp-cli-' + WP_CLI_VERSION + '.phar')"), 'WordPress core and WP-CLI are provisioned from bundled packages'],
+  [pkg.build.extraResources.some(item => item.from === 'bin' && item.to === 'bin'), 'installer embeds the complete bin runtime package directory'],
+  [workflow.includes('Download and verify bundled Windows runtimes') && workflow.includes('mysql-8.4.13-winx64.zip') && workflow.includes('php-8.3.37-nts-Win32-vs16-x64.zip') && workflow.includes('wordpress-7.1.5.zip'), 'Windows build pipeline downloads the pinned runtime and WordPress packages'],
+  [workflow.includes('Get-AuthenticodeSignature') && workflow.includes('wp-cli-3.0.1.phar.sha256'), 'bundled Microsoft and WP-CLI assets are verified before packaging'],
+  [workflow.includes('zstack-v1.13.0-fully-bundled-windows'), 'Windows installer workflow runs for the fully bundled branch']
 ];
 const failed = checks.filter(([ok]) => !ok);
 for (const [ok, label] of checks) console.log((ok ? 'PASS: ' : 'FAIL: ') + label);
