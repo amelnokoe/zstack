@@ -19,6 +19,9 @@ for (const [name, source] of [['engine',engine],['main',main],['preload',preload
 const checks = [
   [pkg.version === '1.13.0', 'version is 1.13.0'],
   [engine.includes("const WP_CLI_VERSION = '3.0.1'") && engine.includes("const WORDPRESS_VERSION = '7.1.5'"), 'official WP-CLI and stable WordPress versions are pinned'],
+  [engine.includes("bundledPackage('wordpress-' + WORDPRESS_VERSION + '.zip')") && engine.includes("bundledPackage('wp-cli-' + WP_CLI_VERSION + '.phar')"), 'WordPress core and WP-CLI use the bundled offline assets when present'],
+  [engine.includes("verifyFileHash(bundledCore, expected, 'sha1')") && engine.includes('verifyFileHash(bundledPhar, expected)'), 'bundled WordPress and WP-CLI packages are verified before use'],
+  [engine.includes('Extracted bundled, checksum-verified WordPress') && engine.includes('Using bundled, verified WP-CLI'), 'WordPress setup uses packaged core and CLI without first-run downloads'],
   [engine.includes('fetchHttpsText') && engine.includes('downloadVerified(base, temp, expected'), 'WP-CLI is downloaded over HTTPS and verified against its published checksum'],
   [engine.includes('createWordPressDatabase(dbName)') && engine.includes("dbType: 'mysql'"), 'each WordPress site provisions its own managed MySQL database/user'],
   [engine.includes("--dbhost=' + credentials.dbHost") && engine.includes("--admin_password=' + adminPassword"), 'WordPress configuration and administrator installation are automated'],
