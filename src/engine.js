@@ -924,8 +924,18 @@ class Engine {
         onProgress({ phase: 'wordpress-extract', percent: 70, message: 'Extracting bundled WordPress ' + WORDPRESS_VERSION + '…' });
         const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
         await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', 'Expand-Archive -LiteralPath ' + quote(bundledCore) + ' -DestinationPath ' + quote(staging) + ' -Force'], { windowsHide: true, timeout: 300000, maxBuffer: 8 * 1024 * 1024 });
-        const wordpressFolder = path.join(staging, 'wordpress');
-        if (!fs.existsSync(path.join(wordpressFolder, 'wp-settings.php')) || !fs.existsSync(path.join(wordpressFolder, 'wp-admin'))) throw new Error('The bundled WordPress archive did not contain the expected installation files.');
+        const findWordPressRoot = (folder, depth = 0) => {
+          if (depth > 8) return null;
+          if (fs.existsSync(path.join(folder, 'wp-settings.php')) && fs.existsSync(path.join(folder, 'wp-admin'))) return folder;
+          for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+            if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+            const found = findWordPressRoot(path.join(folder, entry.name), depth + 1);
+            if (found) return found;
+          }
+          return null;
+        };
+        const wordpressFolder = findWordPressRoot(staging);
+        if (!wordpressFolder) throw new Error('The bundled WordPress archive did not contain wp-settings.php and wp-admin in a recognizable directory. Extracted entries: ' + fs.readdirSync(staging).slice(0, 30).join(', '));
         copyDirectory(wordpressFolder, WORDPRESS_CORE_ROOT);
         this.log('Extracted bundled, checksum-verified WordPress ' + WORDPRESS_VERSION + ' core for offline site creation.');
         return WORDPRESS_CORE_ROOT;
