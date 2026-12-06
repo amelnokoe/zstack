@@ -30,6 +30,15 @@ foreach ($item in $runtimePackages) {
   Get-VerifiedFile $item.Url (Join-Path $packages $item.File) $item.Sha
 }
 
+$vcRedist = Join-Path $bin 'vc_redist.x64.exe'
+if (-not (Test-Path $vcRedist)) {
+  Invoke-WebRequest -Uri 'https://aka.ms/vs/17/release/vc_redist.x64.exe' -OutFile $vcRedist -UseBasicParsing
+}
+$vcSignature = Get-AuthenticodeSignature -FilePath $vcRedist
+if ($vcSignature.Status -ne 'Valid' -or $vcSignature.SignerCertificate.Subject -notmatch 'Microsoft Corporation') {
+  throw 'Bundled Microsoft Visual C++ prerequisite failed Authenticode validation.'
+}
+
 $wpCliVersion = '3.0.1'
 $wpCli = Join-Path $bin 'wp-cli.phar'
 $wpCliUrl = "https://github.com/wp-cli/wp-cli/releases/download/v$wpCliVersion/wp-cli-$wpCliVersion.phar"
