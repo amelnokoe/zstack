@@ -20,6 +20,7 @@ const checks = [
   [pkg.version === '1.13.0', 'version is 1.13.0'],
   [engine.includes("const WP_CLI_VERSION = '3.0.1'") && engine.includes("const WORDPRESS_VERSION = '7.1.5'"), 'official WP-CLI and stable WordPress versions are pinned'],
   [engine.includes("bundledPackage('wordpress-' + WORDPRESS_VERSION + '.zip')") && engine.includes("bundledPackage('wp-cli-' + WP_CLI_VERSION + '.phar')"), 'WordPress core and WP-CLI use the bundled offline assets when present'],
+  [engine.includes("execFileAsync('tar.exe', ['-xf', bundledCore") && engine.includes('Expand-Archive'), 'bundled WordPress ZIP uses Windows tar with a PowerShell extraction fallback'],
   [engine.includes('findWordPressRoot') && engine.includes("'wp-settings.php'") && engine.includes("'wp-admin'"), 'bundled WordPress extraction discovers the actual core root instead of assuming a folder name'],
   [engine.includes("verifyFileHash(bundledCore, expected, 'sha1')") && engine.includes('verifyFileHash(bundledPhar, expected)'), 'bundled WordPress and WP-CLI packages are verified before use'],
   [engine.includes('Extracted bundled, checksum-verified WordPress') && engine.includes('Using bundled, verified WP-CLI'), 'WordPress setup uses packaged core and CLI without first-run downloads'],
