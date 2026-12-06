@@ -17,7 +17,7 @@ new vm.Script(preload, { filename: 'src/preload.js' });
 if (!rendererScript) throw new Error('Renderer script block was not found.');
 new vm.Script(rendererScript, { filename: 'renderer/index.html inline script' });
 const checks = [
-  [pkg.version === '1.12.1', 'package version is 1.12.1'],
+  [pkg.version === '1.13.0', 'package version is 1.13.0'],
   [engine.includes("version: '8.4.13'") && engine.includes("mysql-8.4.13-winx64.zip"), 'MySQL Community Server LTS package is pinned'],
   [engine.includes("sha256: 'e9cd98b1d23f122987b1afca26ad942efec5891481103d48ae3cde237fa3ea54'") && engine.includes("md5: '7b94489d5524dea9b27097068bea25a8'") && engine.includes("this.downloadVerified(MYSQL_CATALOG.url"), 'MySQL archive is checked against pinned SHA-256 and official MD5 checksums'],
   [engine.includes('installMySQLRuntime') && engine.includes('startMySQLRuntime') && engine.includes('stopMySQLRuntime'), 'managed MySQL install/start/stop lifecycle exists'],
@@ -38,7 +38,7 @@ const checks = [
   [html.includes('WP Admin') && html.includes('Database</button>'), 'WordPress sites expose admin and database actions'],
   [html.includes('id="wordPressStudio"') && html.includes('function detectWordPressStudio()') && html.includes('function launchWordPressStudio()'), 'WordPress Studio is integrated into Add-ons'],
   [html.includes('Studio uses SQLite by default'), 'UI explains WordPress Studio database compatibility'],
-  [workflow.includes('zstack-v1.12.1-release-readiness'), 'Windows installer workflow runs for the feature branch']
+  [workflow.includes('zstack-v1.13.0-release-readiness'), 'Windows installer workflow runs for the self-contained runtime branch']
 ];
 const failed = checks.filter(([ok]) => !ok);
 for (const [ok, label] of checks) console.log((ok ? 'PASS: ' : 'FAIL: ') + label);
