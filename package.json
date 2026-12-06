@@ -29,8 +29,7 @@
       "src/**/*",
       "renderer/**/*",
       "assets/**/*",
-      "package.json",
-      "tests/**/*"
+      "package.json"
     ],
     "extraResources": [
       {
@@ -63,7 +62,8 @@
       "deleteAppDataOnUninstall": false,
       "installerIcon": "assets/zstack.ico",
       "uninstallerIcon": "assets/zstack.ico",
-      "installerHeaderIcon": "assets/zstack.ico"
+      "installerHeaderIcon": "assets/zstack.ico",
+      "compression": "maximum"
     },
     "copyright": "Copyright © 2026 Zynkara Technologies Limited"
   }
