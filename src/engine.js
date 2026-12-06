@@ -357,18 +357,20 @@ class Engine {
     const current = await this.checkPhpPrerequisites();
     if (!current.supported || current.installed) return { installed: true, alreadyInstalled: true };
     if (process.platform !== 'win32') throw new Error('The Visual C++ prerequisite installer is available on Windows only.');
-    const installer = path.join(os.tmpdir(), `zstack-vcredist-${process.pid}-${Date.now()}.exe`);
+    const bundledInstaller = bundledPackage('vc_redist.x64.exe');
+    const useBundled = fs.existsSync(bundledInstaller);
+    const installer = useBundled ? bundledInstaller : path.join(os.tmpdir(), `zstack-vcredist-${process.pid}-${Date.now()}.exe`);
     const psQuote = value => `'${String(value).replace(/'/g, "''")}'`;
     const command = [
       "$ErrorActionPreference = 'Stop'",
       `$installer = ${psQuote(installer)}`,
       "try {",
-      "  Invoke-WebRequest -Uri 'https://aka.ms/vs/17/release/vc_redist.x64.exe' -OutFile $installer -UseBasicParsing",
+      ...(useBundled ? [] : ["  Invoke-WebRequest -Uri 'https://aka.ms/vs/17/release/vc_redist.x64.exe' -OutFile $installer -UseBasicParsing"]),
       "  $signature = Get-AuthenticodeSignature -FilePath $installer",
-      "  if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'The downloaded Visual C++ installer does not have a valid Microsoft signature. Installation was blocked.' }",
+      "  if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'The Visual C++ installer does not have a valid Microsoft signature. Installation was blocked.' }",
       "  $process = Start-Process -FilePath $installer -ArgumentList '/install','/quiet','/norestart' -Wait -PassThru",
       "  if ($process.ExitCode -notin @(0, 3010, 1638)) { throw \"Microsoft Visual C++ installer failed with exit code $($process.ExitCode).\" }",
-      "} finally { if (Test-Path $installer) { Remove-Item $installer -Force } }"
+      ` } finally { ${useBundled ? '' : 'if (Test-Path $installer) { Remove-Item $installer -Force }'} }`
     ].join('; ');
     await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command], { windowsHide: true, timeout: 240000, maxBuffer: 2 * 1024 * 1024 });
     const verified = await this.checkPhpPrerequisites();
