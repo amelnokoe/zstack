@@ -923,7 +923,13 @@ class Engine {
         await verifyFileHash(bundledCore, expected, 'sha1');
         onProgress({ phase: 'wordpress-extract', percent: 70, message: 'Extracting bundled WordPress ' + WORDPRESS_VERSION + '…' });
         const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
-        await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', 'Expand-Archive -LiteralPath ' + quote(bundledCore) + ' -DestinationPath ' + quote(staging) + ' -Force'], { windowsHide: true, timeout: 300000, maxBuffer: 8 * 1024 * 1024 });
+        try {
+          await execFileAsync('tar.exe', ['-xf', bundledCore, '-C', staging], { windowsHide: true, timeout: 300000, maxBuffer: 8 * 1024 * 1024 });
+        } catch (tarError) {
+          this.log('Windows tar extraction failed for bundled WordPress; trying PowerShell Expand-Archive: ' + tarError.message);
+          await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', 'Expand-Archive -LiteralPath ' + quote(bundledCore) + ' -DestinationPath ' + quote(staging) + ' -Force'], { windowsHide: true, timeout: 300000, maxBuffer: 8 * 1024 * 1024 });
+        }
+        if (!fs.readdirSync(staging).length) throw new Error('The verified WordPress ZIP was not extracted. Archive size: ' + fs.statSync(bundledCore).size + ' bytes.');
         const findWordPressRoot = (folder, depth = 0) => {
           if (depth > 8) return null;
           if (fs.existsSync(path.join(folder, 'wp-settings.php')) && fs.existsSync(path.join(folder, 'wp-admin'))) return folder;
