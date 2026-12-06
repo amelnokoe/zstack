@@ -79,16 +79,16 @@ jobs:
           Get-VerifiedPackage 'https://downloads.php.net/~windows/releases/archives/php-8.3.37-nts-Win32-vs16-x64.zip' 'php-8.3.37-nts-Win32-vs16-x64.zip' '38808a798485e1c0938dfcce7e942131415fc6c7834f83a5a85a4c4edb5539d6'
           Get-VerifiedPackage 'https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_windows_amd64.zip' 'caddy_2.11.9_windows_amd64.zip' 'ad93112d335ee687100c4c9f11bced16ca590377976b7fe7883882b9e797e472'
           Download-Retry 'https://wordpress.org/wordpress-7.1.5.tar.gz' (Join-Path $packages 'wordpress-7.1.5.tar.gz')
-          $wpShaUrl = 'https://wordpress.org/wordpress-7.1.5.zip.sha1'
-          $wpShaPath = Join-Path $packages 'wordpress-7.1.5.zip.sha1.source'
+          $wpShaUrl = 'https://wordpress.org/wordpress-7.1.5.tar.gz.sha1'
+          $wpShaPath = Join-Path $packages 'wordpress-7.1.5.tar.gz.sha1.source'
           Download-Retry $wpShaUrl $wpShaPath
           $wpSha = Get-Content -LiteralPath $wpShaPath -Raw
           Remove-Item -LiteralPath $wpShaPath -Force
           $wpExpected = ([regex]::Match($wpSha, '[a-fA-F0-9]{40}')).Value.ToLowerInvariant()
           if (-not $wpExpected) { throw 'WordPress.org did not provide a readable SHA-1 checksum.' }
-          $wpActual = (Get-FileHash -LiteralPath (Join-Path $packages 'wordpress-7.1.5.zip') -Algorithm SHA1).Hash.ToLowerInvariant()
+          $wpActual = (Get-FileHash -LiteralPath (Join-Path $packages 'wordpress-7.1.5.tar.gz') -Algorithm SHA1).Hash.ToLowerInvariant()
           if ($wpActual -ne $wpExpected) { throw "WordPress checksum mismatch. Expected $wpExpected, received $wpActual" }
-          Set-Content -LiteralPath (Join-Path $packages 'wordpress-7.1.5.zip.sha1') -Value $wpExpected -NoNewline
+          Set-Content -LiteralPath (Join-Path $packages 'wordpress-7.1.5.tar.gz.sha1') -Value $wpExpected -NoNewline
           $wpCliUrl = 'https://github.com/wp-cli/wp-cli/releases/download/v3.0.1/wp-cli-3.0.1.phar'
           $wpCliPath = Join-Path $packages 'wp-cli-3.0.1.phar'
           Download-Retry $wpCliUrl $wpCliPath
