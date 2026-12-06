@@ -2,14 +2,14 @@
 
 **ZStack by Zynkara Technologies Limited (ZTL)** is a compact, Windows-first local development environment. Local Mode works without an account.
 
-## What's new in 1.12.1
+## What's new in 1.13.0 — Fully bundled Windows runtime
 
 - Native WordPress site creation is built into ZStack. WordPress Studio is optional; it is not required to create, install, run or manage WordPress sites.
 - Guided site setup collects the site name/domain, PHP version and WordPress administrator details.
 - ZStack provisions its managed Caddy web server, selected PHP runtime and MySQL 8.4 runtime automatically when missing.
 - Each WordPress site receives a dedicated MySQL database and restricted database user.
-- ZStack downloads WP-CLI 3.0.1 over HTTPS and verifies it against the checksum published with the official release.
-- WP-CLI downloads WordPress 7.1.5 from WordPress.org and validates the core package before caching it for future offline site creation.
+- The Windows installer includes verified packages for PHP 8.2/8.3, Caddy, MySQL 8.4, WordPress 7.1.5, WP-CLI 3.0.1 and Microsoft Visual C++ Redistributable.
+- First-site provisioning uses the bundled WP-CLI and WordPress core; it does not need to fetch WordPress or its installer tooling on first run.
 - ZStack writes wp-config.php, runs the WordPress installer and starts the completed site.
 - Site rows expose Start, Stop, Open Site, WP Admin, Database information and Folder actions.
 - Previously running sites are remembered and restored when ZStack is reopened.
@@ -25,16 +25,17 @@
 
 ZStack then:
 - Prepares the site folder and local domain.
-- Installs missing managed runtimes (Caddy, PHP and MySQL).
+- Installs missing managed runtimes (Caddy, PHP and MySQL) from checksum-verified packages embedded in the installer.
+- Installs the Microsoft Visual C++ prerequisite from the bundled, Authenticode-verified Microsoft installer when needed.
 - Starts MySQL on **127.0.0.1:3307**.
 - Creates a database and a dedicated user for this site.
-- Downloads the official WP-CLI Phar and verifies its published SHA-256 checksum.
-- Downloads WordPress **7.1.5** through WP-CLI, which checks WordPress.org release checksums.
+- Installs the bundled, checksum-verified WP-CLI Phar.
+- Extracts the bundled, checksum-verified WordPress **7.1.5** core archive.
 - Caches the verified WordPress core locally so subsequent site creation can reuse it offline.
 - Creates wp-config.php and runs the WordPress core installer.
 - Starts PHP and Caddy and registers the site as a managed ZStack WordPress site.
 
-The first site requires an internet connection to obtain the managed runtimes, WP-CLI and WordPress core. Once these components are cached, creating additional sites can reuse them without downloading WordPress again. PHP versions and MySQL are managed separately and persist between app sessions.
+The official Windows installer contains the required runtimes and WordPress tooling, so the initial environment and first WordPress site can be provisioned without downloading PHP, Caddy, MySQL, WP-CLI or WordPress separately. A development build made without the CI-staged `bin/packages` folder retains verified HTTPS download fallbacks. Site updates, themes, plugins and other internet-dependent WordPress features still require connectivity.
 
 ## Site management
 
@@ -51,7 +52,7 @@ ZStack remembers which sites were running when the application closed and attemp
 
 ## Managed MySQL
 
-- MySQL Community Server **8.4.13** is downloaded on demand and checksum-verified.
+- MySQL Community Server **8.4.13** is bundled in the Windows installer and checksum-verified before extraction.
 - MySQL listens only on **127.0.0.1:3307**, not on the LAN.
 - Its data directory is separate from the app install and is preserved during uninstall.
 - The MySQL root password is encrypted with Electron safeStorage backed by Windows credential protection. ZStack blocks installation if secure storage is unavailable.
@@ -64,7 +65,7 @@ ZStack manages:
 - PHP **8.2.36** and **8.3.37**
 - MySQL Community Server **8.4.13**
 
-PHP, Caddy and MySQL packages are downloaded over HTTPS and checked against pinned checksums. Runtime setup installs the Microsoft Visual C++ x64 prerequisite when needed and verifies Microsoft's Authenticode signature.
+The Windows installer includes PHP, Caddy and MySQL packages checked against pinned SHA-256 checksums. Runtime setup verifies each bundled archive before extraction. The Microsoft Visual C++ x64 prerequisite is also bundled and its Authenticode signature is checked before installation. Development builds without bundled media retain secure download fallbacks.
 
 ## WordPress Studio
 
@@ -110,7 +111,7 @@ A successful CI build is not a substitute for end-user acceptance testing. Test 
 
 ## Build with GitHub Actions
 
-Open the repository's Actions tab, choose **Build ZStack Windows Installer**, and run the workflow on branch `zstack-v1.12.1-release-readiness`. Download the Windows installer artifact after the workflow completes successfully.
+Open the repository's Actions tab, choose **Build ZStack Windows Installer**, and run the workflow on branch `zstack-v1.13.0-fully-bundled-windows`. The workflow stages and verifies all runtime packages in `bin/packages` before building the larger self-contained NSIS installer. Download the Windows installer artifact after the workflow completes successfully.
 
 ## Project security
 
