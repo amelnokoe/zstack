@@ -1,3 +1,10 @@
+## 1.14.0
+
+- Added LocalWP-inspired One-click admin for native WordPress sites.
+- New sites enable the feature by default using the administrator created during setup; existing sites can turn it on or off and choose an administrator.
+- Added a per-site must-use WordPress plugin that validates short-lived HMAC-signed login tokens, rejects replayed tokens and establishes the selected administrator session without storing WordPress passwords.
+- Added isolated Electron APIs, administrator discovery through WP-CLI, UI settings and regression smoke checks.
+
 ## 1.13.1
 
 - Fixed a startup race where an existing Apache/XAMPP listener on ports 80/443 could be mistaken for ZStack's managed Caddy server.
