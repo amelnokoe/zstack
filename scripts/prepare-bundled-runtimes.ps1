@@ -58,7 +58,8 @@ $phpExe = Join-Path $phpTemp 'php.exe'
 if (-not (Test-Path $phpExe)) { throw 'Bundled PHP CLI was not found while preparing WordPress core.' }
 $wpCore = Join-Path $bin 'wordpress-core'
 if (Test-Path $wpCore) { Remove-Item $wpCore -Recurse -Force }
-& $phpExe $wpCli core download --version=7.1.5 --locale=en_US "--path=$wpCore" --force --no-color
+$env:PATH = "$phpTemp;$env:PATH"
+& $phpExe -d "extension_dir=$phpTemp\ext" -d extension=php_openssl.dll -d extension=php_zip.dll -d extension=php_curl.dll $wpCli core download --version=7.1.5 --locale=en_US "--path=$wpCore" --force --no-color
 if ($LASTEXITCODE -ne 0) { throw "WP-CLI failed to prepare WordPress core (exit $LASTEXITCODE)." }
 if (-not (Test-Path (Join-Path $wpCore 'wp-settings.php'))) { throw 'Bundled WordPress core is incomplete.' }
 Remove-Item $phpTemp -Recurse -Force
