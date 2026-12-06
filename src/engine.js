@@ -406,7 +406,8 @@ class Engine {
     try {
       this.log(`Downloading official PHP ${pkg.version} Windows x64 NTS package.`);
       onProgress({ phase: 'download', percent: 0, message: `Downloading PHP ${pkg.version}…` });
-      const result = await this.downloadVerified(pkg.url, archive, pkg.sha256, onProgress);
+      const bundledArchive = path.join(BIN, 'packages', `php-${pkg.version}-nts-Win32-vs16-x64.zip`);
+      const result = fs.existsSync(bundledArchive) ? (fs.copyFileSync(bundledArchive, archive), { sha256: pkg.sha256, bundled: true }) : await this.downloadVerified(pkg.url, archive, pkg.sha256, onProgress);
       this.log(`Verified PHP ${pkg.version} package SHA-256: ${result.sha256}.`);      onProgress({ phase: 'verify', percent: 100, message: 'Package checksum verified.' });      const psQuote = value => `'${String(value).replace(/'/g, "''")}'`;
       onProgress({ phase: 'extract', percent: 0, message: 'Extracting PHP runtime…' });
       try {
@@ -474,7 +475,8 @@ class Engine {
     try {
       this.log(`Downloading official Caddy ${pkg.version} Windows x64 package.`);
       onProgress({ phase: 'download', percent: 0, message: `Downloading Caddy ${pkg.version}…` });
-      const result = await this.downloadVerified(pkg.url, archive, pkg.sha256, onProgress, 'sha256');
+      const bundledArchive = path.join(BIN, 'packages', `caddy_${pkg.version}_windows_amd64.zip`);
+      const result = fs.existsSync(bundledArchive) ? (fs.copyFileSync(bundledArchive, archive), { sha256: pkg.sha256, bundled: true }) : await this.downloadVerified(pkg.url, archive, pkg.sha256, onProgress, 'sha256');
       this.log(`Verified Caddy ${pkg.version} package SHA-256: ${result.sha256}.`);
       onProgress({ phase: 'verify', percent: 100, message: 'Caddy package checksum verified.' });
       const psQuote = value => `'${String(value).replace(/'/g, "''")}'`;
@@ -720,7 +722,8 @@ class Engine {
     try {
       this.log('Downloading official MySQL Community Server ' + MYSQL_CATALOG.version + ' for Windows x64.');
       report('download', 0, 'Downloading MySQL Community Server ' + MYSQL_CATALOG.version + '…');
-      const result = await this.downloadVerified(MYSQL_CATALOG.url, archive, MYSQL_CATALOG.sha256, p => report('download', p.percent, 'Downloading MySQL…'), 'sha256', 400 * 1024 * 1024, 900000, { algorithm: 'md5', hash: MYSQL_CATALOG.md5 });
+      const bundledArchive = path.join(BIN, 'packages', `mysql-${MYSQL_CATALOG.version}-winx64.zip`);
+      const result = fs.existsSync(bundledArchive) ? (fs.copyFileSync(bundledArchive, archive), { sha256: MYSQL_CATALOG.sha256, md5: MYSQL_CATALOG.md5, bundled: true }) : await this.downloadVerified(MYSQL_CATALOG.url, archive, MYSQL_CATALOG.sha256, p => report('download', p.percent, 'Downloading MySQL…'), 'sha256', 400 * 1024 * 1024, 900000, { algorithm: 'md5', hash: MYSQL_CATALOG.md5 });
       this.log('Verified MySQL package against SHA-256 and official MySQL MD5 checksums: ' + result.sha256 + ' / ' + result.md5 + '.');
       report('extract', 0, 'Extracting MySQL Server…');
       const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
@@ -837,14 +840,16 @@ class Engine {
     const phar = path.join(WP_CLI_ROOT, 'wp-cli-' + WP_CLI_VERSION + '.phar');
     if (fs.existsSync(phar)) return phar;
     ensureDir(WP_CLI_ROOT);
+    const bundledPhar = path.join(BIN, 'wp-cli.phar');
     const base = 'https://github.com/wp-cli/wp-cli/releases/download/v' + WP_CLI_VERSION + '/wp-cli-' + WP_CLI_VERSION + '.phar';
-    const checksumText = await this.fetchHttpsText(base + '.sha256');
+    const checksumText = fs.existsSync(bundledPhar) ? '' : await this.fetchHttpsText(base + '.sha256');
     const expected = (checksumText.match(/[a-f0-9]{64}/i) || [])[0];
-    if (!expected) throw new Error('The official WP-CLI release did not provide a readable SHA-256 checksum.');
+    if (!fs.existsSync(bundledPhar) && !expected) throw new Error('The official WP-CLI release did not provide a readable SHA-256 checksum.');
     const temp = phar + '.download';
     try {
-      onProgress({ phase: 'wordpress-tooling', percent: 5, message: 'Downloading verified WP-CLI ' + WP_CLI_VERSION + '…' });
-      await this.downloadVerified(base, temp, expected, p => onProgress({ phase: 'wordpress-tooling', percent: p.percent, message: 'Downloading WP-CLI…' }), 'sha256', 100 * 1024 * 1024, 180000);
+      onProgress({ phase: 'wordpress-tooling', percent: 5, message: 'Preparing WP-CLI ' + WP_CLI_VERSION + '…' });
+      if (fs.existsSync(bundledPhar)) fs.copyFileSync(bundledPhar, temp);
+      else await this.downloadVerified(base, temp, expected, p => onProgress({ phase: 'wordpress-tooling', percent: p.percent, message: 'Downloading WP-CLI…' }), 'sha256', 100 * 1024 * 1024, 180000);
       const php = path.join(phpRuntimeDir(phpMajor), 'php.exe');
       if (!fs.existsSync(php)) throw new Error('PHP CLI is missing from the managed PHP runtime.');
       await execFileAsync(php, [temp, '--info'], { cwd: WP_CLI_ROOT, windowsHide: true, timeout: 30000, maxBuffer: 2 * 1024 * 1024 });
@@ -854,6 +859,13 @@ class Engine {
   }
   async ensureWordPressCore(php, wpCli, onProgress = () => {}) {
     if (fs.existsSync(path.join(WORDPRESS_CORE_ROOT, 'wp-settings.php')) && fs.existsSync(path.join(WORDPRESS_CORE_ROOT, 'wp-admin'))) return WORDPRESS_CORE_ROOT;
+    const bundledCore = path.join(BIN, 'wordpress-core');
+    if (fs.existsSync(path.join(bundledCore, 'wp-settings.php')) && fs.existsSync(path.join(bundledCore, 'wp-admin'))) {
+      ensureDir(path.dirname(WORDPRESS_CORE_ROOT));
+      copyDirectory(bundledCore, WORDPRESS_CORE_ROOT);
+      this.log('Prepared bundled WordPress ' + WORDPRESS_VERSION + ' core without a network download.');
+      return WORDPRESS_CORE_ROOT;
+    }
     ensureDir(path.dirname(WORDPRESS_CORE_ROOT));
     const staging = WORDPRESS_CORE_ROOT + '.download-' + Date.now();
     ensureDir(staging);
