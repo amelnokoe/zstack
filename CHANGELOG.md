@@ -1,3 +1,8 @@
+## 1.13.1
+
+- Fixed a startup race where an existing Apache/XAMPP listener on ports 80/443 could be mistaken for ZStack's managed Caddy server.
+- ZStack now checks that Caddy remains alive after the listeners respond and reports a clear port-conflict message instead of silently serving the wrong web server.
+
 ## 1.13.0
 
 - Added a Windows installer preparation step that downloads and verifies the managed PHP 8.2/8.3, Caddy and MySQL runtime archives.
