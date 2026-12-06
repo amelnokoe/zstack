@@ -1,8 +1,8 @@
-# ZStack 1.12.1 — Your Development Workspace
+# ZStack 1.13.0 — Your Development Workspace
 
 **ZStack by Zynkara Technologies Limited (ZTL)** is a compact, Windows-first local development environment. Local Mode works without an account.
 
-## What's new in 1.12.1
+## What's new in 1.13.0
 
 - Native WordPress site creation is built into ZStack. WordPress Studio is optional; it is not required to create, install, run or manage WordPress sites.
 - Guided site setup collects the site name/domain, PHP version and WordPress administrator details.
@@ -34,7 +34,7 @@ ZStack then:
 - Creates wp-config.php and runs the WordPress core installer.
 - Starts PHP and Caddy and registers the site as a managed ZStack WordPress site.
 
-The first site requires an internet connection to obtain the managed runtimes, WP-CLI and WordPress core. Once these components are cached, creating additional sites can reuse them without downloading WordPress again. PHP versions and MySQL are managed separately and persist between app sessions.
+The 1.13.0 Windows installer includes the verified PHP 8.2/8.3 packages, Caddy, MySQL, WP-CLI, WordPress core and Microsoft Visual C++ prerequisite. First-site setup can provision these components from local installer resources without downloading them during setup. Optional integrations that connect to external services still require internet access.
 
 ## Site management
 
@@ -51,7 +51,7 @@ ZStack remembers which sites were running when the application closed and attemp
 
 ## Managed MySQL
 
-- MySQL Community Server **8.4.13** is downloaded on demand and checksum-verified.
+- MySQL Community Server **8.4.13** is included in the Windows installer as a checksum-verified runtime package.
 - MySQL listens only on **127.0.0.1:3307**, not on the LAN.
 - Its data directory is separate from the app install and is preserved during uninstall.
 - The MySQL root password is encrypted with Electron safeStorage backed by Windows credential protection. ZStack blocks installation if secure storage is unavailable.
@@ -64,7 +64,7 @@ ZStack manages:
 - PHP **8.2.36** and **8.3.37**
 - MySQL Community Server **8.4.13**
 
-PHP, Caddy and MySQL packages are downloaded over HTTPS and checked against pinned checksums. Runtime setup installs the Microsoft Visual C++ x64 prerequisite when needed and verifies Microsoft's Authenticode signature.
+The build pipeline downloads PHP, Caddy and MySQL packages over HTTPS and checks them against pinned checksums before including them in the installer. Runtime setup installs the Microsoft Visual C++ x64 prerequisite when needed and verifies Microsoft's Authenticode signature.
 
 ## WordPress Studio
 
@@ -110,8 +110,13 @@ A successful CI build is not a substitute for end-user acceptance testing. Test 
 
 ## Build with GitHub Actions
 
-Open the repository's Actions tab, choose **Build ZStack Windows Installer**, and run the workflow on branch `zstack-v1.12.1-release-readiness`. Download the Windows installer artifact after the workflow completes successfully.
+Open the repository's Actions tab, choose **Build ZStack Windows Installer**, and run the workflow on branch `zstack-v1.13.0-self-contained-runtime`. Download the Windows installer artifact after the workflow completes successfully.
 
 ## Project security
 
 The Electron renderer uses context isolation, a preload-only API, sandboxing and a restrictive content security policy. The renderer does not have direct Node.js access. Runtime and WordPress installation work runs in the main process.
+
+
+## Self-contained installer resources
+
+Run `scripts/prepare-bundled-runtimes.ps1` before a local Windows build. The script fetches and verifies the managed runtime packages, WP-CLI and WordPress core, then stages them under `bin` for electron-builder. GitHub Actions runs this preparation automatically before tests and packaging. The installer is larger because it includes the runtime archives rather than asking users to download them during first-run setup.
