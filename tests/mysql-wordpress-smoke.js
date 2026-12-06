@@ -39,7 +39,7 @@ const checks = [
   [html.includes('id="wordPressStudio"') && html.includes('function detectWordPressStudio()') && html.includes('function launchWordPressStudio()'), 'WordPress Studio is integrated into Add-ons'],
   [html.includes('Studio uses SQLite by default'), 'UI explains WordPress Studio database compatibility'],
   [engine.includes("bundledPackage('mysql-8.4.13-winx64.zip')") && engine.includes("bundledPackage(`php-${pkg.version}-nts-Win32-vs16-x64.zip`)") && engine.includes("bundledPackage(`caddy_${pkg.version}_windows_amd64.zip`)"), 'managed MySQL, PHP and Caddy installers prefer packaged runtime archives'],
-  [engine.includes('sha256: verifiedHash'), 'runtime installation reports the hash verified from the bundled or downloaded archive'],
+  [engine.includes('sha256: verifiedHash') && !engine.includes('sha256: result.sha256'), 'PHP and Caddy report the hash verified from the bundled or downloaded archive'],
   [engine.includes('verifyFileHash(archive, MYSQL_CATALOG.sha256)') && engine.includes('verifyFileHash(archive, pkg.sha256)'), 'bundled runtime archives are checksum-verified before extraction'],
   [engine.includes("bundledPackage('vc_redist.x64.exe')"), 'Microsoft Visual C++ prerequisite can install from bundled media'],
   [engine.includes("bundledPackage('wordpress-' + WORDPRESS_VERSION + '.zip')") && engine.includes("bundledPackage('wp-cli-' + WP_CLI_VERSION + '.phar')"), 'WordPress core and WP-CLI are provisioned from bundled packages'],
