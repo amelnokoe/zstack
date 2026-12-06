@@ -8,7 +8,7 @@
 - Guided site setup collects the site name/domain, PHP version and WordPress administrator details.
 - ZStack provisions its managed Caddy web server, selected PHP runtime and MySQL 8.4 runtime automatically when missing.
 - Each WordPress site receives a dedicated MySQL database and restricted database user.
-- The Windows installer includes verified packages for PHP 8.2/8.3, Caddy, MySQL 8.4, WordPress 7.1.5, WP-CLI 3.0.1 and Microsoft Visual C++ Redistributable.
+- The Windows installer includes verified packages for PHP 8.2/8.3, Caddy, MySQL 8.4, WordPress 7.1.5 and WP-CLI 3.0.1. The Microsoft Visual C++ prerequisite installs automatically only if Windows needs it.
 - First-site provisioning uses the bundled WP-CLI and WordPress core; it does not need to fetch WordPress or its installer tooling on first run.
 - ZStack writes wp-config.php, runs the WordPress installer and starts the completed site.
 - Site rows expose Start, Stop, Open Site, WP Admin, Database information and Folder actions.
@@ -65,7 +65,7 @@ ZStack manages:
 - PHP **8.2.36** and **8.3.37**
 - MySQL Community Server **8.4.13**
 
-The Windows installer includes PHP, Caddy and MySQL packages checked against pinned SHA-256 checksums. Runtime setup verifies each bundled archive before extraction. The Microsoft Visual C++ x64 prerequisite is also bundled and its Authenticode signature is checked before installation. Development builds without bundled media retain secure download fallbacks.
+The Windows installer includes PHP, Caddy and MySQL packages checked against pinned SHA-256 checksums. Runtime setup verifies each bundled archive before extraction. The Microsoft Visual C++ x64 prerequisite is downloaded automatically only if needed, and its Authenticode signature is checked before installation. Development builds without bundled media retain secure download fallbacks.
 
 ## WordPress Studio
 
