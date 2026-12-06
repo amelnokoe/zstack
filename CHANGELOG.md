@@ -47,3 +47,10 @@
 
 - Added guided first-run installation of the Microsoft Visual C++ prerequisite, Caddy and PHP 8.3.
 - Added runtime checks, checksum validation and progress reporting.
+
+
+## 1.13.0 — Fully bundled Windows runtime release
+
+- Package verified PHP 8.2/8.3, Caddy, MySQL Community Server, WordPress core, WP-CLI and Microsoft Visual C++ Redistributable inside the Windows installer.
+- Runtime installers prefer bundled archives and verify their checksums before extraction; network downloads remain as a fallback for development builds without bundled packages.
+- WordPress core and WP-CLI are staged from verified bundled assets so first-site creation does not need to fetch WordPress tooling or core.
