@@ -49,7 +49,8 @@ Get-VerifiedFile $wpCliUrl $wpCli $wpCliHash
 
 # Use the exact PHP CLI shipped in the installer to prefetch WordPress.
 # WP-CLI verifies the WordPress.org release checksums before the core is included.
-$phpTemp = Join-Path $env:RUNNER_TEMP 'zstack-php-bundle'
+$tempRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { $env:TEMP }
+$phpTemp = Join-Path $tempRoot 'zstack-php-bundle'
 if (Test-Path $phpTemp) { Remove-Item $phpTemp -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $phpTemp | Out-Null
 $phpZip = Join-Path $packages 'php-8.3.37-nts-Win32-vs16-x64.zip'
