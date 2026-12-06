@@ -6,7 +6,7 @@ The official Windows installer workflow creates bin/packages during CI and embed
 - php-8.2.36-nts-Win32-vs16-x64.zip
 - php-8.3.37-nts-Win32-vs16-x64.zip
 - caddy_2.11.9_windows_amd64.zip
-- wordpress-7.1.5.zip and its official SHA-1 checksum
+- wordpress-7.1.5.tar.gz and its official SHA-1 checksum
 - wp-cli-3.0.1.phar and its pinned SHA-256 checksum
 - vc_redist.x64.exe (Microsoft Authenticode signature is verified)
 
