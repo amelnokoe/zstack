@@ -74,9 +74,7 @@ jobs:
           $wpCliUrl = 'https://github.com/wp-cli/wp-cli/releases/download/v3.0.1/wp-cli-3.0.1.phar'
           $wpCliPath = Join-Path $packages 'wp-cli-3.0.1.phar'
           Invoke-WebRequest -Uri $wpCliUrl -OutFile $wpCliPath -UseBasicParsing
-          $wpCliShaText = (Invoke-WebRequest -Uri ($wpCliUrl + '.sha256') -UseBasicParsing).Content
-          $wpCliExpected = ([regex]::Match($wpCliShaText, '[a-fA-F0-9]{64}')).Value.ToLowerInvariant()
-          if (-not $wpCliExpected) { throw 'WP-CLI did not provide a readable SHA-256 checksum.' }
+          $wpCliExpected = '9fa301a5a49818abc77f5a0c70656978487cefc53150c1abc3ac2562d733a161'
           $wpCliActual = (Get-FileHash -LiteralPath $wpCliPath -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($wpCliActual -ne $wpCliExpected) { throw "WP-CLI checksum mismatch. Expected $wpCliExpected, received $wpCliActual" }
           Set-Content -LiteralPath ($wpCliPath + '.sha256') -Value $wpCliExpected -NoNewline
