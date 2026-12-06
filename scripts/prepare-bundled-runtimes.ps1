@@ -43,8 +43,13 @@ $wpCliVersion = '3.0.1'
 $wpCli = Join-Path $bin 'wp-cli.phar'
 $wpCliUrl = "https://github.com/wp-cli/wp-cli/releases/download/v$wpCliVersion/wp-cli-$wpCliVersion.phar"
 $checksumText = (Invoke-WebRequest -Uri "$wpCliUrl.sha256" -UseBasicParsing).Content
-$wpCliHash = [regex]::Match($checksumText, '[a-fA-F0-9]{64}').Value
-if (-not $wpCliHash) { throw 'Official WP-CLI SHA-256 checksum was not available.' }
+$wpCliHash = [regex]::Match([string]$checksumText, '[a-fA-F0-9]{64}').Value
+if (-not $wpCliHash) {
+  # WP-CLI also publishes the current stable Phar checksum from its official builds repository.
+  $checksumText = (Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar.sha256' -UseBasicParsing).Content
+  $wpCliHash = [regex]::Match([string]$checksumText, '[a-fA-F0-9]{64}').Value
+}
+if (-not $wpCliHash) { throw 'Official WP-CLI SHA-256 checksum was not available from either official release source.' }
 Get-VerifiedFile $wpCliUrl $wpCli $wpCliHash
 
 # Use the exact PHP CLI shipped in the installer to prefetch WordPress.
