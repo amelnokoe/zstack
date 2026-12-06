@@ -96,11 +96,6 @@ jobs:
           $wpCliActual = (Get-FileHash -LiteralPath $wpCliPath -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($wpCliActual -ne $wpCliExpected) { throw "WP-CLI checksum mismatch. Expected $wpCliExpected, received $wpCliActual" }
           Set-Content -LiteralPath ($wpCliPath + '.sha256') -Value $wpCliExpected -NoNewline
-          Download-Retry 'https://aka.ms/vs/17/release/vc_redist.x64.exe' (Join-Path $packages 'vc_redist.x64.exe')
-          $vcSignature = Get-AuthenticodeSignature -FilePath (Join-Path $packages 'vc_redist.x64.exe')
-          if ($vcSignature.Status -ne 'Valid' -or $vcSignature.SignerCertificate.Subject -notmatch 'Microsoft Corporation') {
-            throw 'Bundled Visual C++ Redistributable failed Microsoft Authenticode signature validation.'
-          }
           Get-ChildItem $packages | Select-Object Name,Length
       - name: Validate bundled runtimes and offline WordPress provisioning
         timeout-minutes: 40
@@ -124,8 +119,7 @@ jobs:
             'wordpress-7.1.5.tar.gz',
             'wordpress-7.1.5.tar.gz.sha1',
             'wp-cli-3.0.1.phar',
-            'wp-cli-3.0.1.phar.sha256',
-            'vc_redist.x64.exe'
+            'wp-cli-3.0.1.phar.sha256'
           )
           foreach ($name in $requiredPackages) {
             if (-not (Test-Path -LiteralPath (Join-Path $packageRoot $name))) { throw "Installer is missing bundled runtime package: $name" }
