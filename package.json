@@ -1,7 +1,7 @@
 {
   "name": "zstack",
-  "version": "1.12.1",
-  "description": "ZStack 1.12.1 — compact Windows-first local development workspace with native WordPress provisioning and managed MySQL.",
+  "version": "1.13.0",
+  "description": "ZStack 1.13.0 — compact Windows-first local development workspace with native WordPress provisioning and managed MySQL.",
   "main": "src/main.js",
   "author": "Zynkara Technologies Limited",
   "license": "UNLICENSED",
