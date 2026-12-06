@@ -26,7 +26,7 @@ jobs:
   build-windows-x64:
     name: Build and publish Windows installer
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -42,6 +42,50 @@ jobs:
       - name: Run engine and WordPress unit tests
         run: npm test
 
+      - name: Download and verify bundled Windows runtimes
+        shell: pwsh
+        timeout-minutes: 45
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $packages = Join-Path $PWD 'bin/packages'
+          New-Item -ItemType Directory -Force -Path $packages | Out-Null
+          function Get-VerifiedPackage([string]$Url, [string]$Name, [string]$ExpectedSha256) {
+            $target = Join-Path $packages $Name
+            Write-Host "Downloading $Name"
+            Invoke-WebRequest -Uri $Url -OutFile $target -UseBasicParsing
+            $actual = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $ExpectedSha256.ToLowerInvariant()) {
+              throw "SHA-256 mismatch for $Name. Expected $ExpectedSha256, received $actual"
+            }
+            Write-Host "Verified $Name ($actual)"
+          }
+          Get-VerifiedPackage 'https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13-winx64.zip' 'mysql-8.4.13-winx64.zip' 'e9cd98b1d23f122987b1afca26ad942efec5891481103d48ae3cde237fa3ea54'
+          Get-VerifiedPackage 'https://downloads.php.net/~windows/releases/archives/php-8.2.36-nts-Win32-vs16-x64.zip' 'php-8.2.36-nts-Win32-vs16-x64.zip' '0b541b7e9db3c55b9324f3f1f30f084a340657d1b57ca4f7a3acaca6b2e8a799'
+          Get-VerifiedPackage 'https://downloads.php.net/~windows/releases/archives/php-8.3.37-nts-Win32-vs16-x64.zip' 'php-8.3.37-nts-Win32-vs16-x64.zip' '38808a798485e1c0938dfcce7e942131415fc6c7834f83a5a85a4c4edb5539d6'
+          Get-VerifiedPackage 'https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_windows_amd64.zip' 'caddy_2.11.9_windows_amd64.zip' 'ad93112d335ee687100c4c9f11bced16ca590377976b7fe7883882b9e797e472'
+          Get-VerifiedPackage 'https://wordpress.org/wordpress-7.1.5.zip' 'wordpress-7.1.5.zip' ''
+          $wpShaUrl = 'https://wordpress.org/wordpress-7.1.5.zip.sha1'
+          $wpSha = (Invoke-WebRequest -Uri $wpShaUrl -UseBasicParsing).Content
+          $wpExpected = ([regex]::Match($wpSha, '[a-fA-F0-9]{40}')).Value.ToLowerInvariant()
+          if (-not $wpExpected) { throw 'WordPress.org did not provide a readable SHA-1 checksum.' }
+          $wpActual = (Get-FileHash -LiteralPath (Join-Path $packages 'wordpress-7.1.5.zip') -Algorithm SHA1).Hash.ToLowerInvariant()
+          if ($wpActual -ne $wpExpected) { throw "WordPress checksum mismatch. Expected $wpExpected, received $wpActual" }
+          Set-Content -LiteralPath (Join-Path $packages 'wordpress-7.1.5.zip.sha1') -Value $wpExpected -NoNewline
+          $wpCliUrl = 'https://github.com/wp-cli/wp-cli/releases/download/v3.0.1/wp-cli-3.0.1.phar'
+          $wpCliPath = Join-Path $packages 'wp-cli-3.0.1.phar'
+          Invoke-WebRequest -Uri $wpCliUrl -OutFile $wpCliPath -UseBasicParsing
+          $wpCliShaText = (Invoke-WebRequest -Uri ($wpCliUrl + '.sha256') -UseBasicParsing).Content
+          $wpCliExpected = ([regex]::Match($wpCliShaText, '[a-fA-F0-9]{64}')).Value.ToLowerInvariant()
+          if (-not $wpCliExpected) { throw 'WP-CLI did not provide a readable SHA-256 checksum.' }
+          $wpCliActual = (Get-FileHash -LiteralPath $wpCliPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($wpCliActual -ne $wpCliExpected) { throw "WP-CLI checksum mismatch. Expected $wpCliExpected, received $wpCliActual" }
+          Set-Content -LiteralPath ($wpCliPath + '.sha256') -Value $wpCliExpected -NoNewline
+          Invoke-WebRequest -Uri 'https://aka.ms/vs/17/release/vc_redist.x64.exe' -OutFile (Join-Path $packages 'vc_redist.x64.exe') -UseBasicParsing
+          $vcSignature = Get-AuthenticodeSignature -FilePath (Join-Path $packages 'vc_redist.x64.exe')
+          if ($vcSignature.Status -ne 'Valid' -or $vcSignature.SignerCertificate.Subject -notmatch 'Microsoft Corporation') {
+            throw 'Bundled Visual C++ Redistributable failed Microsoft Authenticode signature validation.'
+          }
+          Get-ChildItem $packages | Select-Object Name,Length
       - name: Build NSIS installer
         run: npm run build:win
 
