@@ -555,7 +555,7 @@ class Engine {
       CADDY = path.join(target, 'caddy.exe');
       this.log(`Caddy ${pkg.version} installed successfully.`);
       onProgress({ phase: 'complete', percent: 100, message: `Caddy ${pkg.version} is ready.` });
-      return { installed: true, version: pkg.version, path: target, sha256: result.sha256 };
+      return { installed: true, version: pkg.version, path: target, sha256: verifiedHash };
     } catch (error) {
       this.log(`Caddy installation failed: ${error.message}`);
       throw error;
