@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.1
+
+- Prepared the native WordPress and managed-runtime workspace for release validation.
+- Aligned the application version, release documentation, smoke-test expectations and Windows installer workflow branch triggers.
+- Kept the existing native WordPress provisioning, managed MySQL and Local-inspired workspace implementation intact while preparing a separate release-readiness branch.
+
+
 ## 1.11.0
 
 - Added native WordPress site provisioning inside ZStack; WordPress Studio is now an optional external development tool rather than a prerequisite.
