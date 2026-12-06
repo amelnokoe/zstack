@@ -30,7 +30,7 @@ const checks = [
   [html.includes('NATIVE WORDPRESS INSTALLER') && html.includes('id="siteDomain"') && html.includes('id="wpAdminPassword"'), 'guided wizard collects site, domain and WordPress administrator details'],
   [html.includes('onWordPressProgress') && html.includes('wordpressInstallBar'), 'installer progress is visible in the UI'],
   [html.includes('Database</button>') && html.includes('WP Admin'), 'site rows provide database and WP Admin actions'],
-  [html.includes('ZStack 1.12 compact desktop workspace'), 'compact Local-inspired visual system is applied']
+  [html.includes('ZStack 1.13 compact desktop workspace'), 'compact Local-inspired visual system is applied']
 ];
 for (const [ok,label] of checks) console.log((ok?'PASS: ':'FAIL: ')+label);
 if (checks.some(([ok])=>!ok)) process.exit(1);
