@@ -62,9 +62,9 @@
       "deleteAppDataOnUninstall": false,
       "installerIcon": "assets/zstack.ico",
       "uninstallerIcon": "assets/zstack.ico",
-      "installerHeaderIcon": "assets/zstack.ico",
-      "compression": "maximum"
+      "installerHeaderIcon": "assets/zstack.ico"
     },
-    "copyright": "Copyright © 2026 Zynkara Technologies Limited"
+    "copyright": "Copyright © 2026 Zynkara Technologies Limited",
+    "compression": "maximum"
   }
 }
