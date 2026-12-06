@@ -1,8 +1,8 @@
-# ZStack 1.11.0 — Your Development Workspace
+# ZStack 1.12.1 — Your Development Workspace
 
 **ZStack by Zynkara Technologies Limited (ZTL)** is a compact, Windows-first local development environment. Local Mode works without an account.
 
-## What's new in 1.11.0
+## What's new in 1.12.1
 
 - Native WordPress site creation is built into ZStack. WordPress Studio is optional; it is not required to create, install, run or manage WordPress sites.
 - Guided site setup collects the site name/domain, PHP version and WordPress administrator details.
@@ -110,7 +110,7 @@ A successful CI build is not a substitute for end-user acceptance testing. Test 
 
 ## Build with GitHub Actions
 
-Open the repository's Actions tab, choose **Build ZStack Windows Installer**, and run the workflow on branch `zstack-v1.11.0-native-wordpress-workspace`. Download the Windows installer artifact after the workflow completes successfully.
+Open the repository's Actions tab, choose **Build ZStack Windows Installer**, and run the workflow on branch `zstack-v1.12.1-release-readiness`. Download the Windows installer artifact after the workflow completes successfully.
 
 ## Project security
 
