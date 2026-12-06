@@ -1,3 +1,11 @@
+## 1.13.0
+
+- Added a Windows installer preparation step that downloads and verifies the managed PHP 8.2/8.3, Caddy and MySQL runtime archives.
+- Bundled WP-CLI and a WordPress core tree prepared through WP-CLI's WordPress.org checksum validation.
+- Bundled the Microsoft Visual C++ x64 prerequisite and retained Authenticode signer validation before installation.
+- Updated runtime installation to prefer installer-local archives and WordPress resources, retaining verified online fallback for development builds that do not include the bundle.
+- Expanded the Windows packaging workflow timeout to accommodate the larger self-contained installer.
+
 # Changelog
 
 ## 1.12.1
