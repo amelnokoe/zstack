@@ -85,6 +85,8 @@ ipcMain.handle('sites:list', () => engine.listSites());
 ipcMain.handle('sites:create', (_e, data) => engine.createSite(data || {}));
 ipcMain.handle('wordpress:create', (event, data) => engine.createWordPressSite(data || {}, progress => { if (!event.sender.isDestroyed()) event.sender.send('wordpress:progress', progress); }));
 ipcMain.handle('sites:wpAdmin', (_e, name) => engine.openWpAdmin(name));
+ipcMain.handle('sites:wp-admin-settings', (_e, name) => engine.getOneClickAdminSettings(name));
+ipcMain.handle('sites:wp-admin-settings-save', (_e, name, enabled, userId) => engine.saveOneClickAdminSettings(name, enabled, userId));
 ipcMain.handle('sites:start', (_e, name) => engine.startSite(name));
 ipcMain.handle('sites:stop', (_e, name) => engine.stopSite(name));
 ipcMain.handle('sites:delete', (_e, name) => engine.deleteSite(name));
