@@ -45,7 +45,7 @@ const checks = [
   [html.includes('WP Admin') && html.includes('Database</button>'), 'WordPress sites expose admin and database actions'],
   [html.includes('id="wordPressStudio"') && html.includes('function detectWordPressStudio()') && html.includes('function launchWordPressStudio()'), 'WordPress Studio is integrated into Add-ons'],
   [html.includes('Studio uses SQLite by default'), 'UI explains WordPress Studio database compatibility'],
-  [workflow.includes('zstack-v1.14.0-self-contained-runtime'), 'Windows installer workflow runs for the self-contained runtime branch']
+  [workflow.includes('zstack-v1.14.0-one-click-admin'), 'Windows installer workflow runs for the self-contained runtime branch']
 ];
 const failed = checks.filter(([ok]) => !ok);
 for (const [ok, label] of checks) console.log((ok ? 'PASS: ' : 'FAIL: ') + label);
