@@ -23,6 +23,7 @@ const checks = [
   [engine.includes("sha256: 'e9cd98b1d23f122987b1afca26ad942efec5891481103d48ae3cde237fa3ea54'") && engine.includes("md5: '7b94489d5524dea9b27097068bea25a8'") && engine.includes("this.downloadVerified(MYSQL_CATALOG.url"), 'MySQL archive is checked against pinned SHA-256 and official MD5 checksums'],
   [engine.includes('installMySQLRuntime') && engine.includes('startMySQLRuntime') && engine.includes('stopMySQLRuntime'), 'managed MySQL install/start/stop lifecycle exists'],
   [engine.includes('createWordPressSite') && engine.includes('ensureWpCli') && engine.includes('WORDPRESS_VERSION'), 'native WordPress site provisioning and verified WP-CLI bootstrap exist'],
+  [engine.includes('A TCP probe alone is not proof that Caddy acquired the listeners') && engine.includes('already being used by another web server'), 'Caddy refuses false readiness when Apache or another server owns the web ports'],
   [engine.includes("core', 'download'") && engine.includes("core', 'install'") && engine.includes("config', 'create'"), 'WordPress core download, config generation and unattended installation are implemented'],
   [engine.includes('restoreLastSession') && engine.includes('autoStart'), 'previously running sites are restored after application restart'],
   [engine.includes('createWordPressDatabase') && engine.includes('GRANT ALL PRIVILEGES ON '), 'WordPress database helper creates a dedicated scoped database user'],
