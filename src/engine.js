@@ -975,6 +975,15 @@ class Engine {
     // first launch. Production waits for both listeners; the HTTP-only CI mode
     // deliberately requires only its single HTTP listener.
     await Promise.all(requiredPorts.map(port => waitForTcpPort(port, 60000, () => proc.exitCode === null && proc.signalCode === null)));
+    // A different server (commonly Apache/XAMPP) may already own 80/443.
+    // A TCP probe alone is not proof that Caddy acquired the listeners.
+    // Give Caddy time to report a bind failure, then verify the child is alive.
+    await new Promise(resolve => setTimeout(resolve, 750));
+    if (proc.exitCode !== null || proc.signalCode !== null || this.caddyProc !== proc) {
+      if (this.caddyProc === proc) this.caddyProc = null;
+      const ports = requiredPorts.join(' and ');
+      throw new Error(`ZStack could not start its managed Caddy server because port ${ports} is already being used by another web server (for example Apache/XAMPP). Stop that service, then start the site again.`);
+    }
     this.caddyReady = true;
     return true;
   }
