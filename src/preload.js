@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('zstack', Object.freeze({
   create: data => ipcRenderer.invoke('sites:create', data),
   createWordPress: (data) => ipcRenderer.invoke('wordpress:create', data),
   wpAdmin: name => ipcRenderer.invoke('sites:wpAdmin', name),
+  wpAdminSettings: name => ipcRenderer.invoke('sites:wp-admin-settings', name),
+  saveWpAdminSettings: (name, enabled, userId) => ipcRenderer.invoke('sites:wp-admin-settings-save', name, enabled, userId),
   onWordPressProgress: callback => { const listener = (_event, data) => callback(data); ipcRenderer.on('wordpress:progress', listener); return () => ipcRenderer.removeListener('wordpress:progress', listener); },
   start: name => ipcRenderer.invoke('sites:start', name),
   stop: name => ipcRenderer.invoke('sites:stop', name),
