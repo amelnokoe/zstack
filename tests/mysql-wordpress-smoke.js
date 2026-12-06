@@ -42,7 +42,7 @@ const checks = [
   [engine.includes('sha256: verifiedHash') && !engine.includes('sha256: result.sha256'), 'PHP and Caddy report the hash verified from the bundled or downloaded archive'],
   [engine.includes('verifyFileHash(archive, MYSQL_CATALOG.sha256)') && engine.includes('verifyFileHash(archive, pkg.sha256)'), 'bundled runtime archives are checksum-verified before extraction'],
   [engine.includes("bundledPackage('vc_redist.x64.exe')"), 'Microsoft Visual C++ prerequisite can install from bundled media'],
-  [engine.includes("bundledPackage('wordpress-' + WORDPRESS_VERSION + '.zip')") && engine.includes("bundledPackage('wp-cli-' + WP_CLI_VERSION + '.phar')"), 'WordPress core and WP-CLI are provisioned from bundled packages'],
+  [engine.includes("bundledPackage('wordpress-' + WORDPRESS_VERSION + '.tar.gz')") && engine.includes("bundledPackage('wp-cli-' + WP_CLI_VERSION + '.phar')"), 'WordPress core and WP-CLI are provisioned from bundled packages'],
   [pkg.build.extraResources.some(item => item.from === 'bin' && item.to === 'bin'), 'installer embeds the complete bin runtime package directory'],
   [workflow.includes('Validate bundled runtimes and offline WordPress provisioning') && workflow.includes('npm run test:mysql-integration'), 'Windows CI exercises native WordPress creation using the actual bundled runtime archives'],
   [workflow.includes('dist/win-unpacked/resources/bin/packages') && workflow.includes('requiredPackages') && workflow.includes('$packageBytes -lt 400MB'), 'Windows CI verifies every runtime archive is embedded in the final application resources'],
