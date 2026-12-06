@@ -28,6 +28,7 @@ const MYSQL_CONFIG = path.join(MYSQL_RUNTIME_ROOT, 'my.ini');
 const MYSQL_SECRET = path.join(app.getPath('userData'), 'mysql-root.enc');
 const WP_CLI_ROOT = path.join(app.getPath('userData'), 'runtimes', 'wp-cli');
 const WP_CLI_VERSION = '3.0.1';
+const WP_CLI_SHA256 = '9fa301a5a49818abc77f5a0c70656978487cefc53150c1abc3ac2562d733a161';
 const WORDPRESS_VERSION = '7.1.5';
 const WORDPRESS_CORE_ROOT = path.join(app.getPath('userData'), 'cache', 'wordpress-' + WORDPRESS_VERSION);
 const DB_FILE = path.join(DATA_ROOT, 'zstack.json');
@@ -899,11 +900,8 @@ class Engine {
         onProgress({ phase: 'wordpress-tooling', percent: 100, message: 'Using bundled, verified WP-CLI ' + WP_CLI_VERSION + '.' });
       } else {
         const base = 'https://github.com/wp-cli/wp-cli/releases/download/v' + WP_CLI_VERSION + '/wp-cli-' + WP_CLI_VERSION + '.phar';
-        const checksumText = await this.fetchHttpsText(base + '.sha256');
-        const expected = (checksumText.match(/[a-f0-9]{64}/i) || [])[0];
-        if (!expected) throw new Error('The official WP-CLI release did not provide a readable SHA-256 checksum.');
         onProgress({ phase: 'wordpress-tooling', percent: 5, message: 'Downloading verified WP-CLI ' + WP_CLI_VERSION + '…' });
-        await this.downloadVerified(base, temp, expected, p => onProgress({ phase: 'wordpress-tooling', percent: p.percent, message: 'Downloading WP-CLI…' }), 'sha256', 100 * 1024 * 1024, 180000);
+        await this.downloadVerified(base, temp, WP_CLI_SHA256, p => onProgress({ phase: 'wordpress-tooling', percent: p.percent, message: 'Downloading WP-CLI…' }), 'sha256', 100 * 1024 * 1024, 180000);
       }
       await execFileAsync(php, [temp, '--info'], { cwd: WP_CLI_ROOT, windowsHide: true, timeout: 30000, maxBuffer: 2 * 1024 * 1024 });
       fs.renameSync(temp, phar);
