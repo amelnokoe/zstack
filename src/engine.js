@@ -27,6 +27,7 @@ const MYSQL_DATA_ROOT = path.join(app.getPath('userData'), 'mysql-data');
 const MYSQL_CONFIG = path.join(MYSQL_RUNTIME_ROOT, 'my.ini');
 const MYSQL_SECRET = path.join(app.getPath('userData'), 'mysql-root.enc');
 const WP_CLI_ROOT = path.join(app.getPath('userData'), 'runtimes', 'wp-cli');
+const WP_ONE_CLICK_SECRET_DIR = path.join(SITES_DIR, '.zstack-secrets');
 const WP_CLI_VERSION = '3.0.1';
 const WORDPRESS_VERSION = '7.1.5';
 const WORDPRESS_CORE_ROOT = path.join(app.getPath('userData'), 'cache', 'wordpress-' + WORDPRESS_VERSION);
@@ -927,8 +928,12 @@ class Engine {
       await runWp(['config', 'create', '--dbname=' + credentials.database, '--dbuser=' + credentials.username, '--dbpass=' + credentials.password, '--dbhost=' + credentials.dbHost, '--dbprefix=wp_', '--skip-check']);
       report('wordpress-install', 90, 'Installing WordPress and creating the administrator account…');
       await runWp(['core', 'install', '--url=' + localSiteUrl(site.domain), '--title=' + title, '--admin_user=' + adminUser, '--admin_password=' + adminPassword, '--admin_email=' + adminEmail, '--skip-email']);
+      const adminIdResult = await runWp(['user', 'get', adminUser, '--field=ID', '--skip-plugins', '--skip-themes']);
+      const adminUserId = Number(String(adminIdResult.stdout || '').trim());
+      if (!Number.isSafeInteger(adminUserId) || adminUserId < 1) throw new Error('WordPress installed, but ZStack could not verify the administrator account ID.');
+      await this.ensureOneClickAdminSupport(name);
       const installed = loadDB(); const record = installed.sites.find(s => s.name === name);
-      if (record) { record.type = 'wordpress'; record.wordpressVersion = WORDPRESS_VERSION; record.adminUser = adminUser; record.dbName = credentials.database; record.dbHost = credentials.dbHost; saveDB(installed); }
+      if (record) { record.type = 'wordpress'; record.wordpressVersion = WORDPRESS_VERSION; record.adminUser = adminUser; record.oneClickAdminEnabled = true; record.oneClickAdminUserId = adminUserId; record.dbName = credentials.database; record.dbHost = credentials.dbHost; saveDB(installed); }
       report('site-start', 96, 'Starting your new WordPress site…');
       await this.startSite(name);
       this.log('Provisioned WordPress ' + WORDPRESS_VERSION + ' site ' + name + ' with PHP ' + php + ' and managed MySQL.');
@@ -1072,9 +1077,73 @@ class Engine {
     if (this.caddyProc) await this.reloadCaddy();
     return true;
   }
+
+  async ensureOneClickAdminSupport(name) {
+    name = validName(name);
+    const sitePath = path.join(SITES_DIR, name);
+    const pluginSource = path.join(APP_ROOT, 'src', 'one-click-admin.php');
+    if (!fs.existsSync(path.join(sitePath, 'wp-config.php'))) throw new Error('WordPress is not fully installed for this site.');
+    if (!fs.existsSync(pluginSource)) throw new Error('ZStack one-click admin support file is missing. Repair the ZStack installation.');
+    ensureDir(WP_ONE_CLICK_SECRET_DIR);
+    const secretPath = path.join(WP_ONE_CLICK_SECRET_DIR, name + '.key');
+    if (!fs.existsSync(secretPath)) fs.writeFileSync(secretPath, crypto.randomBytes(32).toString('hex'), { mode: 0o600, flag: 'wx' });
+    const pluginDir = path.join(sitePath, 'wp-content', 'mu-plugins');
+    ensureDir(pluginDir);
+    const pluginPath = path.join(pluginDir, 'zstack-one-click-admin.php');
+    const source = fs.readFileSync(pluginSource, 'utf8');
+    if (!fs.existsSync(pluginPath) || fs.readFileSync(pluginPath, 'utf8') !== source) fs.writeFileSync(pluginPath, source, 'utf8');
+    return secretPath;
+  }
+  async listWordPressAdmins(name) {
+    name = validName(name);
+    const site = loadDB().sites.find(item => item.name === name && item.type === 'wordpress');
+    if (!site) throw new Error('WordPress site not found.');
+    const php = path.join(phpRuntimeDir(String(site.php || '8.3')), 'php.exe');
+    if (!fs.existsSync(php)) throw new Error('The PHP CLI runtime for this site is not installed.');
+    const wpCli = await this.ensureWpCli(String(site.php || '8.3'));
+    const sitePath = path.join(SITES_DIR, name);
+    const result = await execFileAsync(php, [wpCli, 'user', 'list', '--role=administrator', '--fields=ID,user_login,display_name', '--format=json', '--path=' + sitePath, '--skip-plugins', '--skip-themes', '--no-color'], { cwd: sitePath, windowsHide: true, timeout: 60000, maxBuffer: 2 * 1024 * 1024 });
+    let users;
+    try { users = JSON.parse(result.stdout || '[]'); } catch { throw new Error('WordPress returned an unreadable administrator list.'); }
+    return users.map(user => ({ id: Number(user.ID), username: String(user.user_login || ''), name: String(user.display_name || user.user_login || '') })).filter(user => Number.isSafeInteger(user.id) && user.id > 0 && user.username);
+  }
+  async getOneClickAdminSettings(name) {
+    name = validName(name);
+    const site = loadDB().sites.find(item => item.name === name && item.type === 'wordpress');
+    if (!site) throw new Error('WordPress site not found.');
+    const users = await this.listWordPressAdmins(name);
+    return { enabled: !!site.oneClickAdminEnabled, userId: Number(site.oneClickAdminUserId || 0), users };
+  }
+  async saveOneClickAdminSettings(name, enabled, userId) {
+    name = validName(name);
+    if (typeof enabled !== 'boolean') throw new Error('Choose whether one-click admin should be on or off.');
+    const db = loadDB();
+    const site = db.sites.find(item => item.name === name && item.type === 'wordpress');
+    if (!site) throw new Error('WordPress site not found.');
+    if (enabled) {
+      const users = await this.listWordPressAdmins(name);
+      const selected = users.find(user => user.id === Number(userId));
+      if (!selected) throw new Error('Select a valid WordPress administrator account.');
+      await this.ensureOneClickAdminSupport(name);
+      site.oneClickAdminUserId = selected.id;
+    }
+    site.oneClickAdminEnabled = enabled;
+    saveDB(db);
+    this.log('One-click admin ' + (enabled ? 'enabled' : 'disabled') + ' for WordPress site ' + name + '.');
+    return { enabled: site.oneClickAdminEnabled, userId: Number(site.oneClickAdminUserId || 0) };
+  }
+  createOneClickAdminUrl(site) {
+    const secretPath = path.join(WP_ONE_CLICK_SECRET_DIR, site.name + '.key');
+    if (!fs.existsSync(secretPath)) throw new Error('One-click admin security is not configured for this site. Open its admin settings and enable the feature.');
+    const secret = fs.readFileSync(secretPath, 'utf8').trim();
+    if (!/^[a-f0-9]{64}$/i.test(secret)) throw new Error('The one-click admin security key is invalid. Disable and re-enable the feature to rotate it.');
+    const payload = Buffer.from(JSON.stringify({ uid: Number(site.oneClickAdminUserId), exp: Math.floor(Date.now() / 1000) + 90, nonce: crypto.randomBytes(24).toString('hex') })).toString('base64url');
+    const signature = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
+    return localSiteUrl(site.domain) + '/?zstack_login=' + encodeURIComponent(payload + '.' + signature);
+  }
   openFolder(name) { name = validName(name); return shell.openPath(path.join(SITES_DIR, name)); }
   openSite(name) { name = validName(name); const s = loadDB().sites.find(x => x.name === name); if (!s) throw new Error('Site not found.'); return shell.openExternal(localSiteUrl(s.domain)); }
-  openWpAdmin(name) { name = validName(name); const s = loadDB().sites.find(x => x.name === name); if (!s || s.type !== 'wordpress') throw new Error('WordPress site not found.'); return shell.openExternal(localSiteUrl(s.domain) + '/wp-admin/'); }
+  async openWpAdmin(name) { name = validName(name); const s = loadDB().sites.find(x => x.name === name); if (!s || s.type !== 'wordpress') throw new Error('WordPress site not found.'); const url = s.oneClickAdminEnabled ? this.createOneClickAdminUrl(s) : localSiteUrl(s.domain) + '/wp-admin/'; return shell.openExternal(url); }
   getLanInfo() { const ip = getLanIp(); return { ip, sites: loadDB().sites.map(s => ({ name: s.name, url: `http://${ip}:${HTTP_PORT}/${s.name}`, local: localSiteUrl(s.domain), running: this.phpProcs.has(s.name) })) }; }
   async startCloudflare(name) {
     name = validName(name);
