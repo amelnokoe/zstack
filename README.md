@@ -1,8 +1,8 @@
-# ZStack 1.13.0 — Your Development Workspace
+# ZStack 1.13.1 — Your Development Workspace
 
 **ZStack by Zynkara Technologies Limited (ZTL)** is a compact, Windows-first local development environment. Local Mode works without an account.
 
-## What's new in 1.13.0
+## What's new in 1.13.1
 
 - Native WordPress site creation is built into ZStack. WordPress Studio is optional; it is not required to create, install, run or manage WordPress sites.
 - Guided site setup collects the site name/domain, PHP version and WordPress administrator details.
@@ -34,7 +34,7 @@ ZStack then:
 - Creates wp-config.php and runs the WordPress core installer.
 - Starts PHP and Caddy and registers the site as a managed ZStack WordPress site.
 
-The 1.13.0 Windows installer includes the verified PHP 8.2/8.3 packages, Caddy, MySQL, WP-CLI, WordPress core and Microsoft Visual C++ prerequisite. First-site setup can provision these components from local installer resources without downloading them during setup. Optional integrations that connect to external services still require internet access.
+The 1.13.1 Windows installer includes the verified PHP 8.2/8.3 packages, Caddy, MySQL, WP-CLI, WordPress core and Microsoft Visual C++ prerequisite. First-site setup can provision these components from local installer resources without downloading them during setup. Optional integrations that connect to external services still require internet access.
 
 ## Site management
 
@@ -110,7 +110,7 @@ A successful CI build is not a substitute for end-user acceptance testing. Test 
 
 ## Build with GitHub Actions
 
-Open the repository's Actions tab, choose **Build ZStack Windows Installer**, and run the workflow on branch `zstack-v1.13.0-self-contained-runtime`. Download the Windows installer artifact after the workflow completes successfully.
+Open the repository's Actions tab, choose **Build ZStack Windows Installer**, and run the workflow on branch `zstack-v1.13.1-self-contained-runtime`. Download the Windows installer artifact after the workflow completes successfully.
 
 ## Project security
 
