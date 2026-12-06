@@ -1098,6 +1098,7 @@ class Engine {
     name = validName(name);
     const site = loadDB().sites.find(item => item.name === name && item.type === 'wordpress');
     if (!site) throw new Error('WordPress site not found.');
+    if (site.dbType === 'mysql' && !this.mysqlStatus().running) await this.startMySQLRuntime();
     const php = path.join(phpRuntimeDir(String(site.php || '8.3')), 'php.exe');
     if (!fs.existsSync(php)) throw new Error('The PHP CLI runtime for this site is not installed.');
     const wpCli = await this.ensureWpCli(String(site.php || '8.3'));
@@ -1172,6 +1173,7 @@ class Engine {
     copyDirectory(path.join(SITES_DIR, name), dest);
     try {
       const clone = { ...source, name: newName, domain: `${newName}.local`, phpPort: this.allocatePort(db), createdAt: new Date().toISOString() };
+      if (clone.type === 'wordpress') { clone.oneClickAdminEnabled = false; clone.oneClickAdminUserId = 0; }
       const index = path.join(dest, 'index.php');
       if (fs.existsSync(index)) { const old = fs.readFileSync(index, 'utf8'); fs.writeFileSync(index, old.replaceAll(source.name, newName).replaceAll(source.domain, clone.domain)); }
       db.sites.push(clone); saveDB(db); const host = this.ensureHosts(clone.domain); this.writeCaddyfile(); if (this.caddyProc) await this.reloadCaddy();
